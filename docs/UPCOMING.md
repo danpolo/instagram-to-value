@@ -2,16 +2,15 @@
 
 **Auto-generated from `docs/ROADMAP.md` + `.orchestrator/state.json` by `scripts/gen_upcoming.py` — do not hand-edit.** This is the human-facing companion to the machine `docs/ROADMAP.md` and the `docs/dependency_map.md` graph: it explains *what* each pending task does, *why* it should help, and *what (if anything) you need to do*. Jargon is explained inline and in the [Glossary](#glossary) at the bottom.
 
-_16 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
+_15 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
 
 ## At a glance
 
 | Task | What | Status | Effort | Your move |
 |---|---|---|---|---|
-| **01-runtime-evidence-followups** | Review follow-ups of 01-runtime-evidence | 🔵 Ready to run | ? | — |
 | **02-acquisition-gate** | Acquisition gate: compare credentialless tools and validate a varied public Reel corpus (DATA-003) | ⏸️ Held | ? | — |
 | **03-selected-intake** | Telegram-selected URL intake, normalization, durable state and per-Reel response | ⏸️ Held | ? | — |
-| **04-quota-adapter** | QuotaPulse adapter with protected-reserve scheduling; manual Reels outrank watches | 🔵 Ready to run | ? | — |
+| **04-quota-adapter** | QuotaPulse adapter with protected-reserve scheduling; manual Reels outrank watches | 🟢 Running now | ? | — |
 | **05-setup-evaluation** | Profile reader, fresh setup inventory, claim extraction and evaluation outcomes | ⏸️ Held | ? | — |
 | **06-safe-experiments** | Disposable untrusted-code execution and the privilege-request gate | ⏸️ Held | ? | — |
 | **07-approval-ledger** | Approval ledger: privileged-test and bounded integration-plan approvals | ⏸️ Held | ? | — |
@@ -24,26 +23,6 @@ _16 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
 | **14-screening-capacity** | Cheap screening, quota-aware budgeting, creator scoring, probation and conditional eviction | ⏸️ Held | ? | — |
 | **15-digest-retention** | Daily watched-creator digest, per-proposal controls, outcome-tier retention | ⏸️ Held | ? | — |
 | **16-recovery-release** | Metrics, interrupted-run replay, security regression and operational checks | ⏸️ Held | ? | — |
-
-## 01-runtime-evidence-followups — Review follow-ups of 01-runtime-evidence
-
-**Status:** 🔵 Ready to run — Deps are met; Maestro can run this autonomously.
-
-**Effort:** ?  
-**Depends on:** 01-runtime-evidence ✅ (done)  
-**How it runs:** Maestro runs it end-to-end autonomously
-
-**What & why.** Follow-up fixes to the server report (not published).
-
-**Where it fits.** Later phases build on those facts.
-
-<details><summary>📖 Terms in this task</summary>
-
-- **ITV (Instagram to Value)** — this project.
-
-</details>
-
-_explained by claude-opus-5-5._
 
 ## 02-acquisition-gate — Acquisition gate: compare credentialless tools and validate a varied public Reel corpus (DATA-003)
 
@@ -95,7 +74,7 @@ _explained by claude-opus-5-5._
 
 ## 04-quota-adapter — QuotaPulse adapter with protected-reserve scheduling; manual Reels outrank watches
 
-**Status:** 🔵 Ready to run — Deps are met; Maestro can run this autonomously.
+**Status:** 🟢 Running now — Maestro has an implementer working on this right now.
 
 **Effort:** ?  
 **Depends on:** 01-runtime-evidence ✅ (done)  

@@ -79,37 +79,6 @@ plan's text, verbatim. Only `01` and `04` are released (the P12 second pilot, Da
 `scope` and verifications at release. `09` and `12` are the plan's operator phases.
 
 ```yaml
-id: 01-runtime-evidence-followups
-status: open
-mode: autonomous
-deps:
-- 01-runtime-evidence
-hold: false
-followups_of: 01-runtime-evidence
-title: Review follow-ups of 01-runtime-evidence
-short_desc: Do or decline, with a reason, each follow-up 01-runtime-evidence's reviewers recorded when
-  they accepted it; no new scope.
-scope:
-- server-report.local.md
-acceptance_criteria:
-- '(review note about the server report, not published)'
-- '(review note about the server report, not published)'
-- '(review note about the server report, not published)'
-- '(review note about the server report, not published)'
-verifications:
-- id: V1
-  kind: auto
-  cmd: grep -q '^## DATA-001' server-report.local.md && grep -q '^## DATA-002' server-report.local.md
-- id: V2
-  kind: auto
-  cmd: '! grep -Eiq ''(bot[0-9]{6,}:[A-Za-z0-9_-]{30,}|sk-[A-Za-z0-9]{20,}|bearer [A-Za-z0-9._-]{20,})''
-    server-report.local.md'
-notes: 'Queued by maestro when 01-runtime-evidence was accepted: its reviewers raised these as follow-ups
-  (non-blocking). Each acceptance criterion is one item, with the review round that raised it. Check first
-  that each is still relevant.'
-```
-
-```yaml
 id: 02-acquisition-gate
 mode: autonomous
 hold: true

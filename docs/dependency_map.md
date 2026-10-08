@@ -2,9 +2,9 @@
 
 **Auto-generated from `docs/ROADMAP.md` by `scripts/gen_dependency_map.py` — do not hand-edit.** Edit `docs/ROADMAP.md` and regenerate.
 
-In-progress (from `.orchestrator/state.json`): 01-runtime-evidence
+In-progress (from `.orchestrator/state.json`): 01-runtime-evidence-followups, 04-quota-adapter
 
-_Completed tasks are graduated out of `docs/ROADMAP.md` into `docs/PROJECT.md` (RAG product) / `docs/AUTONOMOUS_SYSTEM.md` (orchestrator); registry of record: `.orchestrator/completed_tasks.json` (1 graduated)._
+_Completed tasks are graduated out of `docs/ROADMAP.md` into `docs/PROJECT.md` (RAG product) / `docs/AUTONOMOUS_SYSTEM.md` (orchestrator); registry of record: `.orchestrator/completed_tasks.json` (2 graduated)._
 
 ```mermaid
 flowchart TD
@@ -23,10 +23,9 @@ flowchart TD
         Lactive["active<br/>in-flight now (from state.json)"]:::active
     end
 
-    01-runtime-evidence-followups["01-runtime-evidence-followups — Review follow-ups of 01-runtime-evidence<br/>autonomous"]:::ready
     02-acquisition-gate["02-acquisition-gate — Acquisition gate: compare credentialless tools and validate a varied public Reel corpus (DATA-003)<br/>autonomous"]:::held
     03-selected-intake["03-selected-intake — Telegram-selected URL intake, normalization, durable state and per-Reel response<br/>autonomous"]:::held
-    04-quota-adapter["04-quota-adapter — QuotaPulse adapter with protected-reserve scheduling; manual Reels outrank watches<br/>autonomous"]:::ready
+    04-quota-adapter["04-quota-adapter — QuotaPulse adapter with protected-reserve scheduling; manual Reels outrank watches<br/>autonomous"]:::active
     05-setup-evaluation["05-setup-evaluation — Profile reader, fresh setup inventory, claim extraction and evaluation outcomes<br/>autonomous"]:::held
     06-safe-experiments["06-safe-experiments — Disposable untrusted-code execution and the privilege-request gate<br/>autonomous"]:::held
     07-approval-ledger["07-approval-ledger — Approval ledger: privileged-test and bounded integration-plan approvals<br/>autonomous"]:::held
