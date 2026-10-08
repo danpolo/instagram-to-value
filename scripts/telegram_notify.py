@@ -6,7 +6,7 @@ notifications on stage transitions").
 
 Usage (as a library):
     from telegram_notify import send
-    send("fetching DW1O6ZBEfDa")
+    send("fetching SynCode0004")
 
 CLI (for manual testing):
     python3 scripts/telegram_notify.py "some message" [--chat-id ID]

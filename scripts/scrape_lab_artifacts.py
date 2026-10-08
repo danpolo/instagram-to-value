@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Scrape, track, and structure artifacts from https://glitchcatclub.com/lab.
 
-Extracts all free artifacts shared by Kem (@kem_glitch), compares them against
+Extracts all free artifacts shared on the site, compares them against
 the local manifest and disk state, stores new/updated artifacts structured
 locally with metadata, Markdown documentation, and card images, and generates
 RSS 2.0 and JSON feeds.
@@ -25,7 +25,8 @@ from typing import Any, Dict, List, Optional, Tuple
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_URL = "https://glitchcatclub.com/lab"
 DEFAULT_ARTIFACTS_DIR = REPO_ROOT / "artifacts"
-DEFAULT_TRANSCRIPTS_FILE = REPO_ROOT / "out" / "kem_glitch_transcripts.json"
+DEFAULT_TRANSCRIPTS_FILE = next(iter(sorted((REPO_ROOT / "out").glob("*_transcripts.json"))),
+                                REPO_ROOT / "out" / "lab_transcripts.json")
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 
 
@@ -154,8 +155,8 @@ def parse_artifacts_from_html(html: str, base_url: str = DEFAULT_URL) -> List[Di
     return artifacts
 
 
-def load_kem_transcripts(transcripts_path: Path = DEFAULT_TRANSCRIPTS_FILE) -> Dict[str, Any]:
-    """Load local Instagram video transcripts for @kem_glitch if available."""
+def load_lab_transcripts(transcripts_path: Path = DEFAULT_TRANSCRIPTS_FILE) -> Dict[str, Any]:
+    """Load local Instagram video transcripts if available."""
     if not transcripts_path.is_file():
         return {}
     try:
@@ -165,7 +166,7 @@ def load_kem_transcripts(transcripts_path: Path = DEFAULT_TRANSCRIPTS_FILE) -> D
 
 
 def correlate_with_reels(artifacts: List[Dict[str, Any]], transcripts: Dict[str, Any]) -> None:
-    """Correlate artifacts with known transcribed Instagram reels from @kem_glitch."""
+    """Correlate artifacts with known transcribed Instagram reels from the lab's creator."""
     if not transcripts:
         for a in artifacts:
             a["related_reels"] = []
@@ -515,7 +516,7 @@ def sync_lab_artifacts(
         }
 
     # 2. Correlate with Instagram reels
-    transcripts = load_kem_transcripts(transcripts_file)
+    transcripts = load_lab_transcripts(transcripts_file)
     correlate_with_reels(incoming, transcripts)
 
     # 3. Compare with existing state
@@ -587,7 +588,7 @@ def main():
         "--transcripts-file",
         type=Path,
         default=DEFAULT_TRANSCRIPTS_FILE,
-        help="Path to kem_glitch_transcripts.json",
+        help="Path to the *_transcripts.json file",
     )
     parser.add_argument("--dry-run", action="store_true", help="Report new/updated items without writing files")
     parser.add_argument("--force", action="store_true", help="Force rewriting of all artifacts even if unchanged")

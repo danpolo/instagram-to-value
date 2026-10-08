@@ -14,13 +14,13 @@ import staging_lib
 
 NOW = datetime(2026, 9, 15, tzinfo=timezone.utc)
 
-# The DbJvV3BpnO6 post, trimmed: ASR mis-hears "impeccable" as "Imperfectible".
+# The SynCode0018 post, trimmed: ASR mis-hears "impeccable" as "Imperfectible".
 TRANSCRIPT = ("there's really only two UI skills you should be using. The first one is "
               "Imperfectible. The second skill, and it also is open source, is the Taste skill.")
 CAPTION = "Comment “agent” to get my free Claude code guides"
 PROMO = ("That's the rabbit hole that led me to build page-foundry: an open-source skill "
          "(npx skills add taylorbanks/page-foundry) that runs Impeccable as its design engine")
-COMMENTS = [{"author": "fuckyeahtaylor", "text": PROMO},
+COMMENTS = [{"author": "synthetic_creator_04", "text": PROMO},
             {"author": "shawnieboy303", "text": "Don't fall for this guy's BS"}]
 
 
@@ -111,7 +111,7 @@ def test_provenance_short_names_need_exact_word():
 def test_provenance_comment_only_records_author_and_self_link():
     p = enrich.classify_provenance(["page-foundry"], "taylorbanks/page-foundry", TRANSCRIPT, CAPTION, COMMENTS)
     assert p["source"] == "comment"
-    assert p["comment_author"] == "fuckyeahtaylor"
+    assert p["comment_author"] == "synthetic_creator_04"
     assert p["comment_links_repo"] is True
     assert "page-foundry" in p["comment_text"]
 
@@ -247,7 +247,7 @@ def test_fetch_readme_failure_is_unavailable():
 
 PAGE_FOUNDRY_GITHUB = {"status": "ok", "stars": 2, "forks": 0, "created_at": "2026-07-07",
                        "pushed_at": "2026-08-14", "licence": "MIT", "archived": False, "contributors": 1}
-COMMENT_PROV = {"source": "comment", "comment_links_repo": True, "comment_author": "fuckyeahtaylor"}
+COMMENT_PROV = {"source": "comment", "comment_links_repo": True, "comment_author": "synthetic_creator_04"}
 
 
 def test_flags_page_foundry_shape():
@@ -400,7 +400,7 @@ def test_card_formats_big_star_counts():
 
 def test_evidence_block_quotes_comment_and_author():
     block = staging_lib.format_evidence_block(enriched_page_foundry())
-    assert "@fuckyeahtaylor" in block
+    assert "@synthetic_creator_04" in block
     assert "npx skills add taylorbanks/page-foundry" in block
     assert "https://github.com/taylorbanks/page-foundry" in block
     assert "taylorbanks/page-foundry readme" in block
@@ -432,16 +432,16 @@ def _write_post(tmp_path, shortcode, actions, status="pending"):
 
 
 def test_enrich_pending_is_byte_idempotent(tmp_path):
-    roots = _write_post(tmp_path, "DbJvV3BpnO6", [skill("impeccable"),
+    roots = _write_post(tmp_path, "SynCode0018", [skill("impeccable"),
                                                  skill("page-foundry", "taylorbanks/page-foundry", aid="a3")])
     fetchers, calls = stub_fetchers()
     first = enrich.enrich_pending(*roots, fetchers=fetchers, now=NOW)
-    path = staging_lib.proposal_path("DbJvV3BpnO6", roots[0])
+    path = staging_lib.proposal_path("SynCode0018", roots[0])
     snapshot, n = path.read_bytes(), len(calls)
     second = enrich.enrich_pending(*roots, fetchers=fetchers, now=datetime(2026, 9, 16, tzinfo=timezone.utc))
     assert path.read_bytes() == snapshot and len(calls) == n
-    assert first["changed"] == ["DbJvV3BpnO6"] and second["changed"] == []
-    assert first["with_evidence"] == ["DbJvV3BpnO6"]
+    assert first["changed"] == ["SynCode0018"] and second["changed"] == []
+    assert first["with_evidence"] == ["SynCode0018"]
 
 
 def test_enrich_pending_skips_decided_proposals(tmp_path):

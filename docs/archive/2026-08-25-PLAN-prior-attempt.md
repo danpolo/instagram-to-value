@@ -276,14 +276,14 @@ timer / weekly digest, not a separate scheduler):
 Phase 1/2:**
 - ~~Exact backfill numbers (50 posts / 90 days are placeholders).~~
   **Kept as-is 2026-08-30** — Phase 3 shipped with these defaults; no reason
-  found yet to tune them (first real enrollment, `@chase.h.ai`, hit the
+  found yet to tune them (first real enrollment, `@synthetic_creator_02`, hit the
   50-post cap cleanly with real data). Revisit if a watched account's backfill
   turns out too small/large in practice.
 - ~~Enumeration mechanism~~ **Resolved 2026-08-30.** Not the internal
   `user_feed`/`user_by_name` Python API — the plain CLI form works and is
   simpler: `gallery-dl <profile>/posts/ --post-range 1-N -j --sleep-request
   8-18`, authenticated via the same cookie jar, verified live against
-  `@networkchuck` and `@chase.h.ai`. See `scripts/discover_account.py`.
+  `@synthetic_creator_09` and `@synthetic_creator_02`. See `scripts/discover_account.py`.
 - No "untrack" mechanism designed yet — add one if an account ever needs
   removing from the watchlist. Still open; `discover_account.py`'s
   `enroll_if_new` also has no retry path for a failed listing (the page file
@@ -365,7 +365,7 @@ decisions are already settled in the specs they reference.
 The local-model premise rested on two unmeasured numbers: peak RSS and WER. Measured.
 - Installed `Qwen/Qwen3-ASR-1.7B-hf` (official, transformers-native, `transformers>=5.13.0`)
   in `~/.local/venvs/qwen-asr`. Ran fp16 via `scripts/phase0_benchmark.py` against
-  `out/DW1O6ZBEfDa.16k.wav` (178 s), wrapped in `systemd-run --user --scope -p MemoryMax=`
+  `out/SynCode0004.16k.wav` (178 s), wrapped in `systemd-run --user --scope -p MemoryMax=`
   so a runaway load gets cleanly OOM-killed in its own cgroup instead of risking the
   system OOM-killer picking an unrelated process. Result: **6.9 GB peak RSS**, load
   183 s + generate 1268 s = **7.1× realtime** (well under the 30× budget), transcript
@@ -401,15 +401,15 @@ image from yt-dlp's error (verified string: `"No video formats found!"`, not the
 original guess — see §9).
 *Done when:* one video post and one multi-slide carousel both land complete on disk. **Met.**
 - ✅ `scripts/fetch.py` built. Video track verified end-to-end against
-  `DW1O6ZBEfDa` → `media/DW1O6ZBEfDa/`. **mp4 and thumbnail are off by
+  `SynCode0004` → `media/SynCode0004/`. **mp4 and thumbnail are off by
   default** (`--keep-mp4` / `--keep-thumbnail` to opt in) — default run
   downloads audio-only (smaller/faster, no video stream fetched at all) and
   produces 3 files: `16k.wav`, `description`, `info.json` (14/256 comments).
   With both flags: 5 files, adds `mp4` + `jpg`. Clean either way — no
   leftover DASH fragments (see fix note in §9).
-- ✅ Carousel track verified end-to-end against `DLKrzPTvTh2` (6-slide post,
-  found via `scripts/scan_carousel.py`) → `media/DLKrzPTvTh2/`. All 6 slides
-  fetched **in order** (`DLKrzPTvTh2_01.jpg` … `_06.jpg`), each with a
+- ✅ Carousel track verified end-to-end against `SynCode0003` (6-slide post,
+  found via `scripts/scan_carousel.py`) → `media/SynCode0003/`. All 6 slides
+  fetched **in order** (`SynCode0003_01.jpg` … `_06.jpg`), each with a
   metadata sidecar, plus `description`/`info.json` from the pre-branch yt-dlp
   attempt. Auto-branch fired correctly on the verified `"No video formats
   found!"` marker.
@@ -422,20 +422,20 @@ ASR wrapper with swappable checkpoint (Qwen3 ↔ Caspi); Groq fallback; PP-OCRv6
 routing by script.
 *Done when:* an English reel, a Hebrew reel, and a Hebrew carousel all produce text.
 
-- ✅ **English reel (`DW1O6ZBEfDa`):** `python3 scripts/extract.py DW1O6ZBEfDa` → `extracted/DW1O6ZBEfDa.json`.
+- ✅ **English reel (`SynCode0004`):** `python3 scripts/extract.py SynCode0004` → `extracted/SynCode0004.json`.
   `engine_primary: qwen3-asr-1.7b`, `engine_fallback: groq-whisper-large-v3`,
   reconciliation agreement 87.1% (53 disagreement spans flagged for Phase 4).
   Full coherent transcript, matches Phase 0's known content (incl. the same
   "Mila"/"Milla" Jovovich proper-noun miss).
-- ✅ **Hebrew reel (`DcblDAVNrgn`):** same command → `extracted/DcblDAVNrgn.json`.
+- ✅ **Hebrew reel (`SynCode0044`):** same command → `extracted/SynCode0044.json`.
   `asr_qwen.py`'s 60s peek correctly detected Hebrew and rerouted to
   `asr_caspi.py` (separate venv — see below); `engine_primary: caspi-1.7b`,
   reconciliation agreement 68.7% against Groq (lower than English, expected —
   Hebrew ASR is harder; Caspi's output also ran shorter than Groq's, likely
   hitting `max_new_tokens`, worth revisiting if it matters in practice).
   Fluent, correct Hebrew transcript, closely matching Groq's independent read.
-- ✅ **Hebrew carousel (`DcgAqIADbs2`):** `python3 scripts/extract.py DcgAqIADbs2`
-  → `extracted/DcgAqIADbs2.json`. All **5 slides in 1m40s** (PP-OCRv6 dominates
+- ✅ **Hebrew carousel (`SynCode0048`):** `python3 scripts/extract.py SynCode0048`
+  → `extracted/SynCode0048.json`. All **5 slides in 1m40s** (PP-OCRv6 dominates
   the wall clock; the two API calls are ~2s and ~9s per slide). PP-OCRv6
   escalated on every slide as designed (mean confidence 0.58–0.80, all either
   below the 0.70 gate or caught by `looks_garbled`), each slide then read by
@@ -536,10 +536,10 @@ Net: the stage now survives losing either vendor entirely, and only fails when
   reachable) and its own per-slide `reconciliation` — so OCR jobs now carry the
   same dual-engine evidence audio jobs already did.
 - **Test samples sourced and fetched this session** (§9 has the fetch summaries):
-  - English reel: `DW1O6ZBEfDa` (already on disk from Phase 0/1)
-  - Hebrew reel: `DcblDAVNrgn` — @pnaiplus, Hebrew-language podcast interview
+  - English reel: `SynCode0004` (already on disk from Phase 0/1)
+  - Hebrew reel: `SynCode0044` — @synthetic_creator_13, Hebrew-language podcast interview
     ("הברזייה"), confirmed real spoken Hebrew (not just music)
-  - Hebrew carousel: `DcgAqIADbs2` — @ynetgram (Hebrew news outlet), slide 1
+  - Hebrew carousel: `SynCode0048` — @synthetic_creator_19 (Hebrew news outlet), slide 1
     confirmed by eye to have Hebrew headline text baked into the image
 - **`fetch.py` shortcode regex fixed:** only matched `instagram.com/p|reel/<code>`,
   not the `instagram.com/<user>/reel/<code>` form Instagram actually links to (found
@@ -559,8 +559,8 @@ kicks off a capped, throttled backfill into the same job queue.
   `docs/superpowers/specs/2026-08-30-phase3-ingest-bot-design.md`. Plan:
   `docs/superpowers/plans/2026-08-30-phase3-ingest-bot.md`. 21 new pure-logic
   unit tests, all passing (68 total with Phase 2's, no regressions).
-- ✅ **`discover_account.py` verified live** against the real `@networkchuck`
-  account (`--posts-cap 3` for a bounded test run): `pages/networkchuck.json`
+- ✅ **`discover_account.py` verified live** against the real `@synthetic_creator_09`
+  account (`--posts-cap 3` for a bounded test run): `pages/synthetic_creator_09.json`
   enrolled with `backfill.done: true`, 3 real posts queued into
   `jobs/queued/`. Found and fixed a real bug in the process: `now` (UTC-aware)
   minus gallery-dl's naive `post_date` strings raised `TypeError` on every
@@ -575,12 +575,12 @@ kicks off a capped, throttled backfill into the same job queue.
   termshark/tshark reel transcribed correctly). Found and fixed a second real
   bug: `resolve_creator_username` preferred yt-dlp's `uploader_id`, which
   turned out to be the numeric account ID on one post, not a username —
-  enrolled a bogus duplicate `pages/4440726664.json` for an already-tracked
+  enrolled a bogus duplicate `pages/1000000001.json` for an already-tracked
   account. Now prefers `channel` (the real lowercase handle) and lowercases
   consistently so both fetch tracks key the same account the same way.
 - ✅ **Done-criterion met live:** a real reel URL sent from Dan's phone
-  (`instagram.com/reel/DbsDXkgJ_FB/?igsi=...`) produced
-  `jobs/queued/DbsDXkgJ_FB.json` with the real `chat_id` and the tracking
+  (`instagram.com/reel/SynCode0030/?igsi=...`) produced
+  `jobs/queued/SynCode0030.json` with the real `chat_id` and the tracking
   query param correctly stripped by `extract_shortcode`'s regex, with a
   synchronous ack — the handler's only work between receiving the message
   and replying is one idempotency check and one file write, well under the
@@ -625,7 +625,7 @@ to `staging/`, and sends you a summary with an approve/reject action.
 - **Deferred to Phase 4b/5** (per the plan's self-review + the pilot brief):
   the remaining ~19 registry handlers (informed by the ranked backlog above),
   `update_existing` (a real duplicate-artifact risk already observed:
-  `DbJvSDzpf47`/`DbJvV3BpnO6` both propose the same two skills), Google
+  `SynCode0017`/`SynCode0018` both propose the same two skills), Google
   Calendar MCP for `calendar_event` (writes to `<repo>/knowledge/calendar/`
   instead), and the daemon/timer/digest/watchlist-walk (Phase 5b). The live
   Telegram approval loop (buttons, collisions, a real install per risk tier,
@@ -784,10 +784,10 @@ was stale and had already misled one session into re-planning committed work.
 
 | Asset | Path | Note |
 |---|---|---|
-| Phase 0 test audio | `out/DW1O6ZBEfDa.16k.wav` | 178 s, 16 kHz mono PCM — the benchmark input |
-| Reference video/audio | `out/DW1O6ZBEfDa.{mp4,mp3,jpg}` | English reel, NetworkChuck |
-| Caption + metadata | `out/DW1O6ZBEfDa.{description,info.json}` | incl. 14 of 256 comments |
-| Enumeration output | `out/urls.txt` (1,597), `out/urls_videos.txt` (635) | full @networkchuck history, 2017-01-12 → 2026-08-24 |
+| Phase 0 test audio | `out/SynCode0004.16k.wav` | 178 s, 16 kHz mono PCM — the benchmark input |
+| Reference video/audio | `out/SynCode0004.{mp4,mp3,jpg}` | English reel, synthetic_creator_09 |
+| Caption + metadata | `out/SynCode0004.{description,info.json}` | incl. 14 of 256 comments |
+| Enumeration output | `out/urls.txt` (1,597), `out/urls_videos.txt` (635) | full @synthetic_creator_09 history, 2017-01-12 → 2026-08-24 |
 | IG session cookies | `~/.config/instagram/cookies.txt` | **outside the repo**, mode 600, dir 700 |
 
 Installed this session: `yt-dlp` 2026.08.19 and `gallery-dl` 1.32.9 (venvs in
@@ -801,16 +801,16 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
 | # | Item | Owner | Note |
 |---|---|---|---|
 | 1 | ~~Phase 0 not started~~ | — | **Done**, see §7. fp16 primary, 6.9 GB peak RSS, 7.1× realtime. |
-| 2 | ~~Groq API key~~ | — | **Resolved.** The key works and `reconcile.py` has run for real repeatedly: Phase 2's English reel reconciled at 87.1% agreement (`DW1O6ZBEfDa`), Phase 3's live backfill job at 93.5% (`DbsDXkgJ_FB`, 556 vs 554 words). |
+| 2 | ~~Groq API key~~ | — | **Resolved.** The key works and `reconcile.py` has run for real repeatedly: Phase 2's English reel reconciled at 87.1% agreement (`SynCode0004`), Phase 3's live backfill job at 93.5% (`SynCode0030`, 556 vs 554 words). |
 | 3 | ~~Telegram bot token via @BotFather~~ | — | **Resolved.** `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ALLOWED_CHAT_ID` were already in `secrets.env` by the time Phase 3 started. |
 | 4 | `discover.sh` is superseded | session | **Verified 2026-08-30, note still accurate.** It's the search-engine-index anonymous route (`lite.duckduckgo.com` queries, `grep`s `instagram.com/(p\|reel)/` out of the results) — no auth, no enumeration API. Keep as a no-cookie fallback; do not mistake it for the real enumerator (`discover_account.py`). |
 | 5 | ~~`~/.local/venvs/instaloader` unused~~ | — | **Resolved 2026-08-30.** Deleted (29 MB, was only installed to prove the anonymous wall). |
 | 6 | ~~IG account flagged for automation~~ | — | **Resolved 2026-08-26.** Account cooled down, cookies re-exported (mode 600) — see facts below for what actually went into fixing this. Throttled scanning (`scripts/scan_carousel.py`) subsequently ran 26+ probes with no further auth issues. |
 | 7 | ~~A `notify()` failure kills the worker mid-job~~ | — | **Done 2026-08-30** in `a730ec6` (Phase 5a), verified still in place 2026-09-08: `safe_notify()` (#7), `requeue_orphans()` (#8), both together (#9) in `scripts/worker.py`, covered by `scripts/test_ingest.py:96-128`. The table said "Fix in Phase 5" for 9 days after the fix landed. |
 | 8 | ~~Jobs orphaned in `jobs/running/` are never recovered~~ | — | **Done 2026-08-30** in `a730ec6` (Phase 5a), verified still in place 2026-09-08: `safe_notify()` (#7), `requeue_orphans()` (#8), both together (#9) in `scripts/worker.py`, covered by `scripts/test_ingest.py:96-128`. The table said "Fix in Phase 5" for 9 days after the fix landed. |
-| 10 | Two proposals still carry the broken `npx skills add` force-fit | session | `Db9fLwkpvFC` (pending, `package: "skills"` — the CLI, not the skill) and `DboafZtRTgd` (marked **installed** with `ok/exit 0`, `path: null`, **artifact not locatable on disk**). Migration rule + evidence: `docs/superpowers/handoffs/SESSION-4-phase4b-handlers.md`, bug 2. |
-| 11 | The corpus knows sources skills.sh does not | session | Name-only `skill_install` correctly refuses "Claude Video", while `Dboal_gxvyh` already holds `git_repo bradautomates/claude-video` for the same skill. Belongs to backlog #4 `update_existing`: one cross-post identity index, two consumers (dedup **and** resolution). See SESSION-4 doc §4. |
-| 12 | ~~Proposals carry no evidence about what they want to install~~ | — | **Done 2026-09-15** in `bc1c635`. `scripts/enrich.py` persists provenance (video/caption/comment/agent_inferred + comment author), GitHub stars/contributors/licence/push date, skills.sh standing, README head and flags into each install action; `scripts/explain.py` caches an agent-written what/why per pending action. `/pending` was then redesigned at Dan's request: one card per action across posts (what · why · stars · one plain ⚠️ line), Approve/Skip per card, duplicates merged by repo, "already installed from another post" warning. New-post notifications stay per post with the same cards. Detail: `docs/superpowers/handoffs/SESSION-6-provenance-enrichment.md` § Status. `DbJvV3BpnO6` `a3` ended with 4 flags, not 5 — skills.sh now lists page-foundry (6 installs). |
+| 10 | Two proposals still carry the broken `npx skills add` force-fit | session | `SynCode0016` (pending, `package: "skills"` — the CLI, not the skill) and `SynCode0028` (marked **installed** with `ok/exit 0`, `path: null`, **artifact not locatable on disk**). Migration rule + evidence: `docs/superpowers/handoffs/SESSION-4-phase4b-handlers.md`, bug 2. |
+| 11 | The corpus knows sources skills.sh does not | session | Name-only `skill_install` correctly refuses "Claude Video", while `SynCode0029` already holds `git_repo bradautomates/claude-video` for the same skill. Belongs to backlog #4 `update_existing`: one cross-post identity index, two consumers (dedup **and** resolution). See SESSION-4 doc §4. |
+| 12 | ~~Proposals carry no evidence about what they want to install~~ | — | **Done 2026-09-15** in `bc1c635`. `scripts/enrich.py` persists provenance (video/caption/comment/agent_inferred + comment author), GitHub stars/contributors/licence/push date, skills.sh standing, README head and flags into each install action; `scripts/explain.py` caches an agent-written what/why per pending action. `/pending` was then redesigned at Dan's request: one card per action across posts (what · why · stars · one plain ⚠️ line), Approve/Skip per card, duplicates merged by repo, "already installed from another post" warning. New-post notifications stay per post with the same cards. Detail: `docs/superpowers/handoffs/SESSION-6-provenance-enrichment.md` § Status. `SynCode0018` `a3` ended with 4 flags, not 5 — skills.sh now lists page-foundry (6 installs). |
 | 13 | ~~Nothing proves an installed skill works~~ | — | **Built 2026-09-15** (Phase B). `scripts/benchmarks_lib.py` registry (`state/benchmarks.json`, registered on every successful install + backfill: 5 records), `scripts/benchmark.py` draft/run/judge with runs archived in `benchmarks/<name>/runs/`, `scripts/quota_router.py` picks the quota most ahead of weekly pace from QuotaPulse (claude/codex/agy-gemini/agy-3p). Fail → one Telegram message with Remove/Keep; `/benchmarks`. Worker benchmarks one due artefact when idle. First real run: impeccable passed 3/3 (agy-gemini, 5 calls, 192 s). See SESSION-7 doc status. |
 | 9 | ~~Bugs #7 and #8 compound~~ | — | **Done 2026-08-30** in `a730ec6` (Phase 5a), verified still in place 2026-09-08: `safe_notify()` (#7), `requeue_orphans()` (#8), both together (#9) in `scripts/worker.py`, covered by `scripts/test_ingest.py:96-128`. The table said "Fix in Phase 5" for 9 days after the fix landed. |
 
@@ -829,7 +829,7 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
 - **The Claude Telegram bridge cannot host this pipeline** — single-session bind, currently
   pointed at `AbuAliArchive`.
 - **Instagram shortcode = base64 of the numeric post ID** (alphabet `A-Za-z0-9-_`).
-  Validated: `3970953063832813263` → `DcbqMXFgP7P`.
+  Validated on a real post (numeric ID removed).
 - **gallery-dl rewrites the cookie jar after every run** — it is mutable state, not a
   static credential.
 - `gallery-dl --print-to-file` silently emits nothing under `--simulate`.
@@ -840,7 +840,7 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
   `/tmp/worker_run2.log` is 4 lines: fetch, extract, discover, enroll, then exit.
   `--once` (`worker.py:152`) drains what is queued and stops. There is no daemon
   running today and none is expected until Phase 5.
-- ~~The 49 `chase.h.ai` backfill jobs are queued and intentionally undrained.~~
+- ~~The 49 `synthetic_creator_02` backfill jobs are queued and intentionally undrained.~~
   **Draining since 2026-08-30, see the 2026-08-30 Phase 5a session facts
   below** — durability landed and the drain is running.
 - **This project has its own Telegram send path, independent of the Claude
@@ -859,8 +859,8 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
   `mkdir(parents=True, exist_ok=True)` (`jobs_lib.py:48`), so the directory is
   created on first failure. Checked because its absence looks alarming next to
   `queued/`, `running/` and `done/`.
-- **`DbsDXkgJ_FB` end-to-end result, as a reference for what good output looks
-  like:** `@chase.h.ai`, audio-only m4a, 2:33, 2818 chars. Local `qwen3-asr-1.7b`
+- **`SynCode0030` end-to-end result, as a reference for what good output looks
+  like:** `@synthetic_creator_02`, audio-only m4a, 2:33, 2818 chars. Local `qwen3-asr-1.7b`
   reconciled against `groq-whisper-large-v3` at **93.5% agreement** (556 vs 554
   words, 28 disagreement spans); ~28 min wall (80 s load, 470 s peek, 1122 s full).
   The reconciler earned its place here: Groq systematically heard *"cash"* for
@@ -877,7 +877,7 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
   backfill drain was started, killed mid-ASR on purpose to verify
   `requeue_orphans()`, restarted, and then the **host itself rebooted**
   mid-run (boot time `2026-08-30 22:03:34`) — an unplanned second proof of
-  the same fix: the in-flight job (`Dcez-FApTe7`) was found orphaned in
+  the same fix: the in-flight job (`SynCode0047`) was found orphaned in
   `jobs/running/` and requeued automatically on the next `--once` start, no
   intervention needed. **To check on it:** `ls jobs/{queued,running,done,failed}/*.json | wc -l`
   per state, or `pgrep -af "worker.py --once"` for the live process. If the
@@ -931,7 +931,7 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
   `language=heb`** on all 5 slides, so the wrapper defaults to auto-detect —
   the escalation gate fires for any low-confidence image, not only Hebrew.
 - **Engine 3 wraps *some* responses in `--- OCR Start ---` / `--- OCR End ---`
-  markers** — present on slides 04/05 of `DcgAqIADbs2`, absent on 01–03. Strip
+  markers** — present on slides 04/05 of `SynCode0048`, absent on 01–03. Strip
   unconditionally; don't branch on it.
 - **No local Hebrew OCR option exists for this machine — re-checked, still
   negative.** EasyOCR does not support Hebrew at all (86 languages; RTL is
@@ -951,7 +951,7 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
 
 - **yt-dlp's actual image-only-post error is `"No video formats found!"`**, not the
   original guess `"There is no video in this post"`. Verified against yt-dlp
-  2026.08.19 on `https://www.instagram.com/p/B06xCNSAPsc/`.
+  2026.08.19 on `https://www.instagram.com/p/SynCode0001/`.
 - **The `gallery-dl` symlink was missing** from `~/.local/bin` despite the venv
   existing at `~/.local/venvs/gallery-dl` — PLAN.md's earlier claim that it was
   "symlinked into `~/.local/bin`" was wrong. Fixed this session
@@ -973,7 +973,7 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
 - **`gallery-dl -g`/`-K` require full auth even for public, already-accessible
   posts** — unlike yt-dlp, which has a working anonymous single-post path (per
   the existing "Single-post access still works anonymously" fact). Confirmed by
-  testing gallery-dl with zero cookies against the known-good `DW1O6ZBEfDa` post:
+  testing gallery-dl with zero cookies against the known-good `SynCode0004` post:
   identical `"HTTP redirect to login page"` failure as with the dead cookie jar.
 - **`gallery-dl` supports `-D/--directory` (exact destination, no per-extractor
   subfolders) and `-f/--filename` (format string)** as direct CLI flags — cleaner
@@ -988,7 +988,7 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
   (seconds, not milliseconds) and a hard cap on requests per minute — treat
   Instagram's abuse detection as adversarial, not just "handle the error
   after it happens."
-- **Carousel found and verified: `p/DLKrzPTvTh2/` (6 slides).** Sequential
+- **Carousel found and verified: `p/SynCode0003/` (6 slides).** Sequential
   scanning from the start of `out/urls_non_video.txt` (2019-era posts, ~26
   probed, throttled) turned up zero carousels — this account's older content
   is overwhelmingly single-image. The list is chronological; jumping to
@@ -1025,8 +1025,8 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
   is structural too — tried both `--ignore-no-formats-error` and
   `--skip-download` in combination.** yt-dlp treats a carousel as a
   6-item "playlist", one per slide, each with its own internal shortcode
-  (e.g. `DLKry-IPX-B`) distinct from the real post shortcode
-  (`DLKrzPTvTh2`) — this is what "fetching from a specific picture" turns
+  (e.g. `SynCode0002`) distinct from the real post shortcode
+  (`SynCode0003`) — this is what "fetching from a specific picture" turns
   out to mean concretely. With `--ignore-no-formats-error`, each per-item
   `info.json`'s `comments` field looked promising (same "66" on every item)
   until inspected closely: it's the **stringified repr of an unconsumed
@@ -1074,7 +1074,7 @@ accelerate, librosa, soundfile, and the downloaded `Qwen/Qwen3-ASR-1.7B-hf` weig
   aggregator hosts (`smithery.ai`, `wai-stacks.vercel.app`) that are not
   installable and must be filtered.
 - **A green install record in this corpus is not evidence anything installed.**
-  `DboafZtRTgd` a1 holds `ok: true, exit_code: 0` from 2026-09-02 and the
+  `SynCode0028` a1 holds `ok: true, exit_code: 0` from 2026-09-02 and the
   artifact is nowhere on disk (`~/.claude/skills/`, `~/.agents/skills/`, and the
   `~/tools/impeccable*` clones all checked). `path: null` in the record means it
   cannot even say where to look. See §9 open item #10.

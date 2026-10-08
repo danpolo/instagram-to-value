@@ -93,24 +93,24 @@ in all three states at once: logged, force-fitted, and *silently mis-installing*
 
 | How it showed up | Count | Posts |
 |---|---|---|
-| Explicit `unsupported: skill_install` | 4 | `DbJvV3BpnO6` ×2, `Db_vaVNJSAI` ×2 |
-| Force-fit into `package_install` as `npx skills add …` | 3 | `Db9fLwkpvFC`, `DbJvV3BpnO6`, `DboafZtRTgd` |
+| Explicit `unsupported: skill_install` | 4 | `SynCode0018` ×2, `SynCode0024` ×2 |
+| Force-fit into `package_install` as `npx skills add …` | 3 | `SynCode0016`, `SynCode0018`, `SynCode0028` |
 | Force-fit into `git_repo` (clone to `~/tools` instead of installing) | 7 | `pbakaus/impeccable` ×3, `Leonxlnx/taste-skill`, `mvanhorn/last30days-skill` ×2, `bradautomates/claude-video` |
 
 Agent's own words:
 > "Impeccable is explicitly named and described as a tool to install, but the
 > post supplies no repository URL or supported package identifier."
-> — `DbJvV3BpnO6`
+> — `SynCode0018`
 
 > "The skill is named, but the post provides no source URL or package
 > identifier and the registry has no action that resolves skill names through a
-> skill directory." — `Db_vaVNJSAI`
+> skill directory." — `SynCode0024`
 
 **Three hard proofs this is real, not a taxonomy preference:**
 
 1. **The same skill gets three different classifications.** "Claude Video" is a
-   `git_repo` in `Dboal_gxvyh` (`bradautomates/claude-video`) and an
-   `unsupported: skill_install` in `Db_vaVNJSAI`. Impeccable is a `git_repo` in
+   `git_repo` in `SynCode0029` (`bradautomates/claude-video`) and an
+   `unsupported: skill_install` in `SynCode0024`. Impeccable is a `git_repo` in
    three posts and a `package_install` in a fourth. The registry has no stable
    home for a skill, so identical content lands wherever the model guesses.
 2. **The `package_install` force-fit is actively broken.** `npx skills add`
@@ -150,13 +150,13 @@ Impeccable (266,695 / 263×), Taste (455,836 / 151×), last30days (38,758 /
 and Crucible (9 / 1.0×). Unresolved names are refused with their candidates
 listed, never guessed — the action carries exec risk.
 
-Re-interpreting `DbJvV3BpnO6` on the new registry cleared three of the rows in
+Re-interpreting `SynCode0018` on the new registry cleared three of the rows in
 the table above at once: both of its `unsupported` entries became name-only
 `skill_install` actions, and its `package_install` force-fit became a
 `skill_install` with an explicit source.
 
 **Follow-up this uncovered:** the corpus already knows sources the directory
-does not. "Claude Video" refuses to resolve on skills.sh, but `Dboal_gxvyh`
+does not. "Claude Video" refuses to resolve on skills.sh, but `SynCode0029`
 holds `git_repo https://github.com/bradautomates/claude-video` for the same
 skill. A second resolution tier that consults sibling proposals in `staging/`
 before giving up belongs with backlog #4 (`update_existing`), which is already
@@ -166,14 +166,14 @@ the cross-post-identity item.
 
 | Post | Tool |
 |---|---|
-| `Da3XotHJHnw` | Herder (agent multiplexer) |
-| `Da3uGGzJOBB` | ChatGPT desktop app |
-| `DbeS4wdJ5Ze` | ChatGPT desktop app |
-| `DcOy_dspg9t` | Obsidian (AppImage / deb) |
+| `SynCode0010` | Herder (agent multiplexer) |
+| `SynCode0013` | ChatGPT desktop app |
+| `SynCode0025` | ChatGPT desktop app |
+| `SynCode0040` | Obsidian (AppImage / deb) |
 
 > "Obsidian is the installable desktop tool demonstrated, but the registry has
 > no binary-release installer and no valid supported package-manager
-> installation was provided." — `DcOy_dspg9t`
+> installation was provided." — `SynCode0040`
 
 Real but lower-value than its count suggests: two of the four are the same
 ChatGPT desktop app, and GUI-app downloads are the least automatable class here
@@ -183,7 +183,7 @@ installer, is probably the right scope.
 
 ### 3. `claude_plugin_install` — 1 action, 1 post
 
-`DchXj5DnNQd` (claudex-loop).
+`SynCode0050` (claudex-loop).
 
 > "The registry has no handler for installing a Claude Code plugin through its
 > marketplace commands; cloning the repository alone does not activate the
@@ -205,9 +205,9 @@ identical URLs:
 
 | Artifact | Posts |
 |---|---|
-| `github.com/pbakaus/impeccable` | `DbJvSDzpf47`, `DbZMxr4ptIt`, `Dcmn-CYnKXq` |
-| `github.com/mvanhorn/last30days-skill` | `DbWtIbkJraI`, `Db_vaVNJSAI` |
-| `github.com/HKUDS/CLI-Anything` | `Db_vJnXpnHS`, `Db_vaVNJSAI` |
+| `github.com/pbakaus/impeccable` | `SynCode0017`, `SynCode0021`, `SynCode0055` |
+| `github.com/mvanhorn/last30days-skill` | `SynCode0020`, `SynCode0024` |
+| `github.com/HKUDS/CLI-Anything` | `SynCode0023`, `SynCode0024` |
 
 This is no longer hypothetical: installing two of them produced
 `~/tools/impeccable` and `~/tools/impeccable-2`, **byte-identical excluding
@@ -220,10 +220,10 @@ a second post, and nothing upstream proposes "you already have this."
 skills.sh directory does not.** `skill_install` can now resolve a bare skill
 name against skills.sh, but it correctly refuses "Claude Video" (13, 6 and 2
 installs across three rival owners — the skill simply is not published there).
-Meanwhile `Dboal_gxvyh` holds, for the same skill,
+Meanwhile `SynCode0029` holds, for the same skill,
 `git_repo https://github.com/bradautomates/claude-video`. The identity is
 already in `staging/`; nothing consults it. Same for "Crucible", withheld behind
-a comment-to-receive CTA in `Db_vaVNJSAI`.
+a comment-to-receive CTA in `SynCode0024`.
 
 So `update_existing` needs a cross-post *identity index* — tool/skill name →
 the source some earlier proposal established — and two consumers, not one:
@@ -246,8 +246,8 @@ evidence is one post's claim, the directory's is thousands of installs.
 - **Into `reference`: not systemic.** 14 `reference` actions; 5 co-occur with a
   real install action (complementary, correct). Of the 9 standalone ones, 7 are
   genuinely reference-shaped (model release notes, cost comparisons, a Hebrew
-  LGBTQ-statistics post). Only 2 are arguable: `DcFeZa0JgXi` (an Obsidian
-  "command-center pattern" that reads like a `skill`) and `DbtvMqgJDPI`
+  LGBTQ-statistics post). Only 2 are arguable: `SynCode0035` (an Obsidian
+  "command-center pattern" that reads like a `skill`) and `SynCode0032`
   (`agentgrid.sh`, a named tool from an unverified third-party commenter).
   **The registry's weakest-artifact instruction is holding.** Session 2's fix to
   narrow it did its job — do not re-tune it.
@@ -259,7 +259,7 @@ evidence is one post's claim, the directory's is thousands of installs.
 ### Not a handler — carry these into Session 4/5 as bugs
 
 1. **Resolver false positive (highest severity).** The corpus's *only*
-   non-`not_found` verdict is wrong. `DbtvcDuJ1AI` returned
+   non-`not_found` verdict is wrong. `SynCode0033` returned
    `status: resolved, tier: 2` with `tool_name: null, url: null` and evidence
    `https://github.com/nelsonpretti/baymax` — a **third-party self-promo
    comment** ("I've built a 2 way conversation skill … check it out"), unrelated
@@ -276,12 +276,12 @@ evidence is one post's claim, the directory's is thousands of installs.
 2. **`package_install` runs with no `cwd=`** — see §1 proof 2. The handler bug
    is fixed in `skill_install`, but **two proposals still carry the force-fit
    payload and must be migrated** (verified 2026-09-08):
-   - `Db9fLwkpvFC` a1, still **pending**:
+   - `SynCode0016` a1, still **pending**:
      `{manager: "npm", package: "skills", command: "npx skills add nutlope/hallmark"}`.
      `package` holds the CLI name, not the skill. Approving it today still runs
      the unpinned-cwd path. It should be
      `skill_install {name: "hallmark", source: "nutlope/hallmark"}`.
-   - `DboafZtRTgd` a1, already **installed** on 2026-09-02 with
+   - `SynCode0028` a1, already **installed** on 2026-09-02 with
      `ok: true, exit_code: 0, path: null` — **and the artifact cannot be
      located.** No `impeccable` under `~/.claude/skills/` or `~/.agents/skills/`.
      `~/tools/impeccable` and `~/tools/impeccable-2` are the §4 `git_repo`
@@ -294,11 +294,11 @@ evidence is one post's claim, the directory's is thousands of installs.
      anything installed.**
 
    Migration: re-interpret both posts on the current registry, the way
-   `DbJvV3BpnO6` was on 2026-09-08 (one agent call converted its force-fit into
+   `SynCode0018` was on 2026-09-08 (one agent call converted its force-fit into
    a proper `skill_install` with an explicit source). The general rule — any
    `package_install` whose `command` starts with `npx skills add` is a
    `skill_install` in disguise — catches these two and any future stragglers.
-   Re-verify `DboafZtRTgd` by hand afterwards: re-interpretation resets the
+   Re-verify `SynCode0028` by hand afterwards: re-interpretation resets the
    action to `pending`, which is the honest state given the artifact is
    missing, but it does not tell you whether a stray copy is sitting somewhere
    on disk.
@@ -314,7 +314,7 @@ evidence is one post's claim, the directory's is thousands of installs.
    `output` (last 2000 chars, nearly all `◓ Installing skills…`), so the
    install record is useless for auditing. Strip ANSI before storing.
 6. **A schema-valid empty response can still hide a real miss** (Session 2's
-   `DbJvV3BpnO6` finding). Nothing in this sweep reproduced it — 0 empty
+   `SynCode0018` finding). Nothing in this sweep reproduced it — 0 empty
    proposals across 42 — but the hole is unchanged.
 
 ## Verification

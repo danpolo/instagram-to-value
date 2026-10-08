@@ -67,7 +67,7 @@ Downloaded media, extracted content, queue and staging state, logs, cookies, and
 
 The latest verified implementation and remaining work are recorded in
 [Current working state](docs/WORKING_STATE.md). This includes proposal provenance,
-skill installation, the benchmark gate, and the [Lab artifact catalog](artifacts/INDEX.md).
+skill installation, the benchmark gate, and the Lab artifact scraper.
 
 Continuous integration runs the same `pytest -q` command on pushes and pull requests. The codebase is intentionally organized as small scripts with explicit filesystem contracts, keeping the pipeline inspectable without a framework or database layer.
 

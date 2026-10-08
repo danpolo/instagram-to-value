@@ -99,8 +99,8 @@ def test_parse_artifacts_from_html():
 def test_correlate_with_reels():
     artifacts = parse_artifacts_from_html(SAMPLE_HTML)
     transcripts = {
-        "DcqtyTStpsw": {
-            "title": "Video by kem_glitch",
+        "SynCode0056": {
+            "title": "Video by synthetic_creator_06",
             "description": "Free Cerberus RAG system and some bonus!",
             "transcript": "You've all heard of RAG? It's a semantic layer...",
             "upload_date": "20260830",
@@ -111,7 +111,7 @@ def test_correlate_with_reels():
     # Cerebras RAG should match
     rag_item = next(a for a in artifacts if a["slug"] == "cerebras-rag")
     assert len(rag_item["related_reels"]) == 1
-    assert rag_item["related_reels"][0]["shortcode"] == "DcqtyTStpsw"
+    assert rag_item["related_reels"][0]["shortcode"] == "SynCode0056"
 
     # The Trifecta has no matching transcript in this mock
     trifecta_item = next(a for a in artifacts if a["slug"] == "the-trifecta")

@@ -22,7 +22,7 @@ def action(aid="a1", type_="skill_install", status="pending", payload=None, **ex
 
 
 PAGE_FOUNDRY_EVIDENCE = {
-    "provenance": {"source": "comment", "comment_author": "fuckyeahtaylor", "comment_links_repo": True,
+    "provenance": {"source": "comment", "comment_author": "synthetic_creator_04", "comment_links_repo": True,
                    "comment_text": "npx skills add taylorbanks/page-foundry", "matched": "page-foundry"},
     "repo": "taylorbanks/page-foundry",
     "github": {"status": "ok", "stars": 2, "contributors": 1, "licence": "MIT",
@@ -83,7 +83,7 @@ def test_action_card_with_explanation_evidence_and_warning():
     a = action(evidence=PAGE_FOUNDRY_EVIDENCE, flags=PAGE_FOUNDRY_FLAGS,
                explanation={"what": "A Claude Code skill that works out who a landing page is for.",
                             "why": "Suggested in a comment by the repo's own author, not in the video."})
-    card = staging_lib.format_action_card({"shortcode": "DbJvV3BpnO6", "summary": "s"}, a, describe)
+    card = staging_lib.format_action_card({"shortcode": "SynCode0018", "summary": "s"}, a, describe)
     assert card.splitlines() == [
         "🔴 Install skill `page-foundry` · 2★",
         "What: A Claude Code skill that works out who a landing page is for.",
@@ -94,8 +94,8 @@ def test_action_card_with_explanation_evidence_and_warning():
 
 def test_action_card_leaves_out_dates_licence_contributors_and_shortcode():
     a = action(evidence=PAGE_FOUNDRY_EVIDENCE, flags=PAGE_FOUNDRY_FLAGS)
-    card = staging_lib.format_action_card({"shortcode": "DbJvV3BpnO6", "summary": "s"}, a, describe)
-    for noise in ("2026-07-07", "2026-08-14", "MIT", "contributor", "DbJvV3BpnO6", "skills.sh"):
+    card = staging_lib.format_action_card({"shortcode": "SynCode0018", "summary": "s"}, a, describe)
+    for noise in ("2026-07-07", "2026-08-14", "MIT", "contributor", "SynCode0018", "skills.sh"):
         assert noise not in card, noise
 
 
@@ -125,7 +125,7 @@ def test_build_prompt_carries_facts_not_noise():
     a = action(evidence=PAGE_FOUNDRY_EVIDENCE, flags=PAGE_FOUNDRY_FLAGS)
     prompt = explain.build_prompt("Install UI skills", {"transcript": "two UI skills", "caption": "cap",
                                                         "comments": []}, [a])
-    for fact in ("a1", "page-foundry", "Pretty doesn't pay", "two UI skills", "comment", "fuckyeahtaylor",
+    for fact in ("a1", "page-foundry", "Pretty doesn't pay", "two UI skills", "comment", "synthetic_creator_04",
                  "Install UI skills"):
         assert fact in prompt, fact
 

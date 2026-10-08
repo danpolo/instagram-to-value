@@ -17,7 +17,7 @@ repository's sanitized history.
   [Session 7](superpowers/handoffs/SESSION-7-benchmark-gate.md); its earlier sections
   describe the pre-implementation plan.
 - The Glitch Cat Club Lab scraper, a 16-item catalog, RSS feed, and JSON feed in
-  `artifacts/`. Run `python3 scripts/scrape_lab_artifacts.py --help` for sync options.
+  `artifacts/` (generated locally, not in git). Run `python3 scripts/scrape_lab_artifacts.py --help` for sync options.
   Catalog thumbnails in this public snapshot link to their public source URLs.
 
 ## Verification and next work

@@ -18,7 +18,7 @@
 - Secrets (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_CHAT_ID`) already exist at `~/.config/instagram-to-value/secrets.env` (mode 600) — read via the existing `scripts/secrets_lib.load_secret`, never hardcoded.
 - Reuse, don't duplicate: shortcode extraction is `fetch.extract_shortcode()`, imported.
 - No systemd unit in this phase (Phase 5's job) — `worker.py`/`telegram_bot.py` run under `tmux`/`nohup`/foreground for now.
-- Backfill enumeration mechanism is **verified**, not speculative: `gallery-dl <profile>/posts/ --post-range 1-N -j --sleep-request 8-18` was run live against `@networkchuck` during design and returns `[type_code, metadata]` entries, `type==2` = a post with `post_shortcode`/`post_date`/`owner_id`/`username`, newest-first. The fixture in Task 3 is trimmed from that real output.
+- Backfill enumeration mechanism is **verified**, not speculative: `gallery-dl <profile>/posts/ --post-range 1-N -j --sleep-request 8-18` was run live against `@synthetic_creator_09` during design and returns `[type_code, metadata]` entries, `type==2` = a post with `post_shortcode`/`post_date`/`owner_id`/`username`, newest-first. The fixture in Task 3 is trimmed from that real output.
 
 ---
 
@@ -211,7 +211,7 @@ notifications on stage transitions").
 
 Usage (as a library):
     from telegram_notify import send
-    send("fetching DW1O6ZBEfDa")
+    send("fetching SynCode0004")
 
 CLI (for manual testing):
     python3 scripts/telegram_notify.py "some message" [--chat-id ID]
@@ -299,7 +299,7 @@ recent posts (authenticated, throttled) and enqueue up to posts_cap/days_cap
 of them, whichever cap hits first. Existence of pages/<username>.json with
 backfill.done=true means "watched" -- no separate watchlist file.
 
-Enumeration mechanism verified live 2026-08-30 against @networkchuck (see the
+Enumeration mechanism verified live 2026-08-30 against @synthetic_creator_09 (see the
 Phase 3 design spec): `gallery-dl <profile>/posts/ --post-range 1-N -j`
 returns a JSON array of [type_code, metadata] entries; type==2 entries are
 posts carrying post_shortcode/post_date/owner_id/username, newest-first.
@@ -480,19 +480,19 @@ if __name__ == "__main__":
 Add to the imports: `from datetime import datetime` and `import discover_account`. Add:
 
 ```python
-# Trimmed from a real `gallery-dl https://www.instagram.com/networkchuck/posts/
-# --post-range 1-5 -j` run against @networkchuck during Phase 3 design
+# Trimmed from a real `gallery-dl https://www.instagram.com/synthetic_creator_09/posts/
+# --post-range 1-5 -j` run against @synthetic_creator_09 during Phase 3 design
 # (2026-08-30) -- shortcodes/dates/owner_id are the actual values returned.
 SAMPLE_GALLERY_DL_JSON = json.dumps([
-    [2, {"post_shortcode": "DcmLKiSF75h", "post_date": "2026-08-28 20:02:57",
-         "owner_id": "4440726664", "username": "networkchuck"}],
-    [3, "ytdl:https://www.instagram.com/p/DcmLKiSF75h/1.mp4"],
-    [2, {"post_shortcode": "DchEg-1PNFF", "post_date": "2026-08-26 20:28:27",
-         "owner_id": "4440726664", "username": "networkchuck"}],
+    [2, {"post_shortcode": "SynCode0054", "post_date": "2026-08-28 20:02:57",
+         "owner_id": "1000000001", "username": "synthetic_creator_09"}],
+    [3, "ytdl:https://www.instagram.com/p/SynCode0054/1.mp4"],
+    [2, {"post_shortcode": "SynCode0049", "post_date": "2026-08-26 20:28:27",
+         "owner_id": "1000000001", "username": "synthetic_creator_09"}],
     [3, "https://instagram.fsdv5-1.fna.fbcdn.net/v/t51.82787-15/example.jpg"],
-    [2, {"post_shortcode": "Dce_LrgCrFA", "post_date": "2026-08-26 01:03:30",
-         "owner_id": "4440726664", "username": "networkchuck"}],
-    [3, "ytdl:https://www.instagram.com/p/Dce_LrgCrFA/1.mp4"],
+    [2, {"post_shortcode": "SynCode0046", "post_date": "2026-08-26 01:03:30",
+         "owner_id": "1000000001", "username": "synthetic_creator_09"}],
+    [3, "ytdl:https://www.instagram.com/p/SynCode0046/1.mp4"],
 ])
 
 
@@ -512,29 +512,29 @@ def test_should_stop_backfill_days_cap():
 
 def test_parse_gallery_dl_posts_skips_non_post_entries():
     posts = discover_account.parse_gallery_dl_posts(SAMPLE_GALLERY_DL_JSON)
-    assert [p["shortcode"] for p in posts] == ["DcmLKiSF75h", "DchEg-1PNFF", "Dce_LrgCrFA"]
-    assert posts[0]["username"] == "networkchuck"
-    assert posts[0]["owner_id"] == "4440726664"
+    assert [p["shortcode"] for p in posts] == ["SynCode0054", "SynCode0049", "SynCode0046"]
+    assert posts[0]["username"] == "synthetic_creator_09"
+    assert posts[0]["owner_id"] == "1000000001"
 
 
 def test_select_backfill_shortcodes_respects_posts_cap():
     posts = discover_account.parse_gallery_dl_posts(SAMPLE_GALLERY_DL_JSON)
     first_seen = datetime(2026, 9, 1)
     kept = discover_account.select_backfill_shortcodes(posts, first_seen, posts_cap=2, days_cap=90)
-    assert [p["shortcode"] for p in kept] == ["DcmLKiSF75h", "DchEg-1PNFF"]
+    assert [p["shortcode"] for p in kept] == ["SynCode0054", "SynCode0049"]
 
 
 def test_select_backfill_shortcodes_respects_days_cap():
     posts = discover_account.parse_gallery_dl_posts(SAMPLE_GALLERY_DL_JSON)
     first_seen = datetime(2026, 9, 1)  # posts are 4-6 days old
     kept = discover_account.select_backfill_shortcodes(posts, first_seen, posts_cap=50, days_cap=5)
-    assert [p["shortcode"] for p in kept] == ["DcmLKiSF75h"]
+    assert [p["shortcode"] for p in kept] == ["SynCode0054"]
 
 
 def test_build_page_record_shape():
-    record = discover_account.build_page_record("networkchuck", "2026-08-30T00:00:00+00:00")
+    record = discover_account.build_page_record("synthetic_creator_09", "2026-08-30T00:00:00+00:00")
     assert record == {
-        "username": "networkchuck",
+        "username": "synthetic_creator_09",
         "first_seen": "2026-08-30T00:00:00+00:00",
         "backfill": {"posts_cap": 50, "days_cap": 90, "done": False},
         "last_checked": None,
@@ -545,8 +545,8 @@ def test_build_page_record_shape():
 def test_enroll_if_new_noop_when_already_watched(tmp_path):
     pages_root = tmp_path / "pages"
     pages_root.mkdir()
-    (pages_root / "networkchuck.json").write_text("{}")
-    assert discover_account.enroll_if_new("networkchuck", pages_root=pages_root,
+    (pages_root / "synthetic_creator_09.json").write_text("{}")
+    assert discover_account.enroll_if_new("synthetic_creator_09", pages_root=pages_root,
                                            jobs_root=tmp_path / "jobs") is None
 ```
 
@@ -563,14 +563,14 @@ Expected: 14 passed (7 from Task 1 + 7 new).
 Use a deliberately small `--posts-cap` for this verification run so it stays cheap (the default 50/90 is for real production use, not a one-off test):
 
 ```bash
-python3 scripts/discover_account.py networkchuck --posts-cap 3
-cat pages/networkchuck.json
+python3 scripts/discover_account.py synthetic_creator_09 --posts-cap 3
+cat pages/synthetic_creator_09.json
 ls jobs/queued/
 ```
 
-Expected: `pages/networkchuck.json` has `backfill.done: true` and a real `newest_known_shortcode`; `jobs/queued/` gained up to 3 new `<shortcode>.json` files (fewer if any of those 3 recent posts were already tracked — e.g. `DW1O6ZBEfDa`, `DcblDAVNrgn` etc. from earlier phases are NOT networkchuck's 3 newest so no collision expected, but don't treat a lower count as a bug without checking why). stderr shows the real gallery-dl command and an "enrolled networkchuck: N backfill jobs queued" line.
+Expected: `pages/synthetic_creator_09.json` has `backfill.done: true` and a real `newest_known_shortcode`; `jobs/queued/` gained up to 3 new `<shortcode>.json` files (fewer if any of those 3 recent posts were already tracked — e.g. `SynCode0004`, `SynCode0044` etc. from earlier phases are NOT synthetic_creator_09's 3 newest so no collision expected, but don't treat a lower count as a bug without checking why). stderr shows the real gallery-dl command and an "enrolled synthetic_creator_09: N backfill jobs queued" line.
 
-**Leave these 3 jobs in `jobs/queued/`** — Task 5's worker verification drains real queued jobs, and having a couple of small/cheap ones (recent networkchuck posts, likely short reels or images) ready there is useful. If any turn out to be long videos and that's undesirable, note it but don't delete — Task 5 decides what to actually drain.
+**Leave these 3 jobs in `jobs/queued/`** — Task 5's worker verification drains real queued jobs, and having a couple of small/cheap ones (recent synthetic_creator_09 posts, likely short reels or images) ready there is useful. If any turn out to be long videos and that's undesirable, note it but don't delete — Task 5 decides what to actually drain.
 
 - [ ] **Step 5: Commit**
 
@@ -935,15 +935,15 @@ Add `import worker` to the imports. Add:
 def test_resolve_creator_username_from_info_json(tmp_path):
     media_dir = tmp_path / "ABC123"
     media_dir.mkdir()
-    (media_dir / "ABC123.info.json").write_text(json.dumps({"uploader_id": "networkchuck"}))
-    assert worker.resolve_creator_username(media_dir, "ABC123") == "networkchuck"
+    (media_dir / "ABC123.info.json").write_text(json.dumps({"uploader_id": "synthetic_creator_09"}))
+    assert worker.resolve_creator_username(media_dir, "ABC123") == "synthetic_creator_09"
 
 
 def test_resolve_creator_username_from_gallery_dl_sidecar(tmp_path):
     media_dir = tmp_path / "ABC123"
     media_dir.mkdir()
-    (media_dir / "ABC123_01.json").write_text(json.dumps({"username": "ynetgram", "owner_id": "999"}))
-    assert worker.resolve_creator_username(media_dir, "ABC123") == "ynetgram"
+    (media_dir / "ABC123_01.json").write_text(json.dumps({"username": "synthetic_creator_19", "owner_id": "999"}))
+    assert worker.resolve_creator_username(media_dir, "ABC123") == "synthetic_creator_19"
 
 
 def test_resolve_creator_username_none_when_absent(tmp_path):
@@ -962,7 +962,7 @@ Expected: 20 passed.
 
 - [ ] **Step 4: Real end-to-end verification — drain the real queue**
 
-Use whatever landed in `jobs/queued/` from Task 3 Step 4 (the small-cap `networkchuck` backfill) and Task 4 Step 4 (the real URL sent from your phone, if you left that job queued — check first: `find jobs -name '*.json'`). If both are still queued, run:
+Use whatever landed in `jobs/queued/` from Task 3 Step 4 (the small-cap `synthetic_creator_09` backfill) and Task 4 Step 4 (the real URL sent from your phone, if you left that job queued — check first: `find jobs -name '*.json'`). If both are still queued, run:
 
 ```bash
 cd /home/dan/projects/instagram-to-value

@@ -34,9 +34,9 @@
 
 | Sample | Shortcode | Path |
 |---|---|---|
-| English reel (audio) | `DW1O6ZBEfDa` | `media/DW1O6ZBEfDa/DW1O6ZBEfDa.16k.wav` |
-| Hebrew reel (audio) | `DcblDAVNrgn` | `media/DcblDAVNrgn/DcblDAVNrgn.16k.wav` |
-| Hebrew carousel (image) | `DcgAqIADbs2` | `media/DcgAqIADbs2/DcgAqIADbs2_01.jpg` … `_05.jpg` |
+| English reel (audio) | `SynCode0004` | `media/SynCode0004/SynCode0004.16k.wav` |
+| Hebrew reel (audio) | `SynCode0044` | `media/SynCode0044/SynCode0044.16k.wav` |
+| Hebrew carousel (image) | `SynCode0048` | `media/SynCode0048/SynCode0048_01.jpg` … `_05.jpg` |
 
 ---
 
@@ -81,7 +81,7 @@ Expected: installs cleanly, no GPU-only wheel errors (CPU-only `onnxruntime`, no
 from paddleocr import PaddleOCR
 ocr = PaddleOCR(use_doc_orientation_classify=False, use_doc_unwarping=False,
                  use_textline_orientation=False, engine='onnxruntime')
-result = ocr.predict('media/DcgAqIADbs2/DcgAqIADbs2_01.jpg')
+result = ocr.predict('media/SynCode0048/SynCode0048_01.jpg')
 for res in result:
     res.print()
 "
@@ -398,7 +398,7 @@ Expected: 5 passed.
 - [ ] **Step 6: Run Groq against the Hebrew reel, verify real output**
 
 ```bash
-python3 scripts/asr_groq.py media/DcblDAVNrgn/DcblDAVNrgn.16k.wav | tee /tmp/groq_DcblDAVNrgn.json
+python3 scripts/asr_groq.py media/SynCode0044/SynCode0044.16k.wav | tee /tmp/groq_SynCode0044.json
 ```
 
 Expected: JSON with a non-empty `text` field containing Hebrew characters roughly matching the known caption content (חן טל, "הברזייה").
@@ -406,7 +406,7 @@ Expected: JSON with a non-empty `text` field containing Hebrew characters roughl
 - [ ] **Step 7: Run Gemini OCR against the Hebrew carousel slide, verify real output**
 
 ```bash
-python3 scripts/ocr_gemini.py media/DcgAqIADbs2/DcgAqIADbs2_01.jpg | tee /tmp/gemini_DcgAqIADbs2_01.json
+python3 scripts/ocr_gemini.py media/SynCode0048/SynCode0048_01.jpg | tee /tmp/gemini_SynCode0048_01.json
 ```
 
 Expected: JSON with a `text` field containing the Hebrew headline visible on the slide ("הנוער הגאה חוזר לארון..." or a close transcription of it).
@@ -590,7 +590,7 @@ Expected: all pass, including the 3 new ones (importing `asr_local` must not req
 - [ ] **Step 4: Run against the English reel — verify no Caspi reroute**
 
 ```bash
-~/.local/venvs/qwen-asr/bin/python scripts/asr_local.py media/DW1O6ZBEfDa/DW1O6ZBEfDa.16k.wav 2>&1 | tee /tmp/asr_local_DW1O6ZBEfDa.log
+~/.local/venvs/qwen-asr/bin/python scripts/asr_local.py media/SynCode0004/SynCode0004.16k.wav 2>&1 | tee /tmp/asr_local_SynCode0004.log
 ```
 
 Expected: stderr shows `peek language='en'` (or similar non-`he` code) and "non-Hebrew -> continuing ... on already-loaded Qwen3"; final JSON has `"engine": "qwen3-asr-1.7b"` and a `"text"` matching the known content (Mem Palace, AAK, Readwise, Obsidian, Morpheus, Multipass per PLAN.md §7 Phase 0).
@@ -598,7 +598,7 @@ Expected: stderr shows `peek language='en'` (or similar non-`he` code) and "non-
 - [ ] **Step 5: Run against the Hebrew reel — verify the Caspi reroute fires**
 
 ```bash
-~/.local/venvs/qwen-asr/bin/python scripts/asr_local.py media/DcblDAVNrgn/DcblDAVNrgn.16k.wav 2>&1 | tee /tmp/asr_local_DcblDAVNrgn.log
+~/.local/venvs/qwen-asr/bin/python scripts/asr_local.py media/SynCode0044/SynCode0044.16k.wav 2>&1 | tee /tmp/asr_local_SynCode0044.log
 ```
 
 Expected: stderr shows `peek language='he'` and "Hebrew detected -> unload Qwen3, load .../Caspi-1.7B"; final JSON has `"engine": "caspi-1.7b"` and Hebrew `"text"` roughly matching the known caption ("אין שום ספר חוקים...", חן טל, הברזייה).
@@ -696,7 +696,7 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run against the Hebrew carousel slide — confirm low confidence**
 
 ```bash
-~/.local/venvs/paddleocr/bin/python scripts/ocr_local.py media/DcgAqIADbs2/DcgAqIADbs2_01.jpg | tee /tmp/ocr_local_DcgAqIADbs2_01.json
+~/.local/venvs/paddleocr/bin/python scripts/ocr_local.py media/SynCode0048/SynCode0048_01.jpg | tee /tmp/ocr_local_SynCode0048_01.json
 ```
 
 Expected: `mean_score` well under 0.70 (or `texts` empty / `mean_score` 0.0), confirming the premise from Task 1 Step 3. Record the actual `mean_score` seen — if it's surprisingly high (PP-OCRv6 partially reads the Hebrew glyphs as Latin-like garbage with false confidence), note it and revisit the 0.70 threshold in Task 6 rather than assuming the plan's default is right.
@@ -958,15 +958,15 @@ Expected: all pass (should be ~17 tests total across Tasks 3/4/6).
 - [ ] **Step 4: Run end-to-end against all three samples**
 
 ```bash
-python3 scripts/extract.py DW1O6ZBEfDa
-python3 scripts/extract.py DcblDAVNrgn
-python3 scripts/extract.py DcgAqIADbs2
+python3 scripts/extract.py SynCode0004
+python3 scripts/extract.py SynCode0044
+python3 scripts/extract.py SynCode0048
 ```
 
 Expected, per PLAN.md's Phase 2 done-criteria ("an English reel, a Hebrew reel, and a Hebrew carousel all produce text"):
-- `extracted/DW1O6ZBEfDa.json`: `media_type: "audio"`, `language` ~= `"en"`, non-empty `text`, `reconciliation.agreement_ratio` present.
-- `extracted/DcblDAVNrgn.json`: `media_type: "audio"`, `language: "he"`, `engine_primary: "caspi-1.7b"`, non-empty Hebrew `text`.
-- `extracted/DcgAqIADbs2.json`: `media_type: "image"`, 5 entries in `slides`, at least the slide with the confirmed Hebrew headline shows `engine_fallback: "gemini-3.7-flash"` and Hebrew text.
+- `extracted/SynCode0004.json`: `media_type: "audio"`, `language` ~= `"en"`, non-empty `text`, `reconciliation.agreement_ratio` present.
+- `extracted/SynCode0044.json`: `media_type: "audio"`, `language: "he"`, `engine_primary: "caspi-1.7b"`, non-empty Hebrew `text`.
+- `extracted/SynCode0048.json`: `media_type: "image"`, 5 entries in `slides`, at least the slide with the confirmed Hebrew headline shows `engine_fallback: "gemini-3.7-flash"` and Hebrew text.
 
 If any sample fails this bar, treat it as a real bug to fix (not a plan deviation) before moving on — this is the phase's actual acceptance test.
 

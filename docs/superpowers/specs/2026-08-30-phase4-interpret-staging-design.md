@@ -20,13 +20,13 @@ against §5's six types. The result:
 
 | Post | What it actually offers | Fits §5? |
 |---|---|---|
-| `DW1O6ZBEfDa` | **Mem Palace** — open-source AI memory tool, ~5k stars | ✗ wants a repo clone |
-| `Dce_LrgCrFA` | **zoxide** — "I don't use cd anymore" | ✗ wants a package install *and* a shell init line |
-| `DcmLKiSF75h` | **termshark** — TUI for tshark | ✗ wants a package install |
-| `DbsDXkgJ_FB` | 5 ways to cut Claude Code token costs | ✓ a genuine skill/rule |
-| `DchEg-1PNFF` | Apple Event, 2026-09-09 10:00 PT, RSVP | ✗ wants a calendar event |
-| `DcgAqIADbs2` | Hebrew carousel — LGBTQ-youth statistics, sourced | ✗ a dated fact, not a procedure |
-| `DcblDAVNrgn` | Hebrew — personal essay on family size | ✗ not tech at all |
+| `SynCode0004` | **Mem Palace** — open-source AI memory tool, ~5k stars | ✗ wants a repo clone |
+| `SynCode0046` | **zoxide** — "I don't use cd anymore" | ✗ wants a package install *and* a shell init line |
+| `SynCode0054` | **termshark** — TUI for tshark | ✗ wants a package install |
+| `SynCode0030` | 5 ways to cut Claude Code token costs | ✓ a genuine skill/rule |
+| `SynCode0049` | Apple Event, 2026-09-09 10:00 PT, RSVP | ✗ wants a calendar event |
+| `SynCode0048` | Hebrew carousel — LGBTQ-youth statistics, sourced | ✗ a dated fact, not a procedure |
+| `SynCode0044` | Hebrew — personal essay on family size | ✗ not tech at all |
 
 **§5's six types capture 1 of 7 real posts.** The most common valuable outcome
 — *creator demos a tool, you want it on the machine* — is 3 of 7 and has no
@@ -295,7 +295,7 @@ config/agent.json                      # {"backend": "claude", "model": null}
 `proposal.json`:
 
 ```json
-{ "shortcode": "Dce_LrgCrFA", "origin": "telegram|backfill",
+{ "shortcode": "SynCode0046", "origin": "telegram|backfill",
   "backend": "claude", "model": "...", "created_at": "...",
   "summary": "zoxide — a smarter cd that ranks by frequency and recency",
   "resolver": { "status": "resolved", "tool_name": "zoxide", "url": "...",
@@ -412,12 +412,12 @@ needed. Pass bar:
 
 | Post | Expected |
 |---|---|
-| `Dce_LrgCrFA` | `package_install` **and** `shell_snippet` |
-| `DW1O6ZBEfDa` | `git_repo` targeting `~/tools/` |
-| `DcmLKiSF75h` | `package_install` (termshark) |
-| `DchEg-1PNFF` | `calendar_event` dated 2026-09-09 |
-| `DbsDXkgJ_FB` | `rule` or `skill` |
-| `DcblDAVNrgn`, `DcgAqIADbs2` | **no** tool actions |
+| `SynCode0046` | `package_install` **and** `shell_snippet` |
+| `SynCode0004` | `git_repo` targeting `~/tools/` |
+| `SynCode0054` | `package_install` (termshark) |
+| `SynCode0049` | `calendar_event` dated 2026-09-09 |
+| `SynCode0030` | `rule` or `skill` |
+| `SynCode0044`, `SynCode0048` | **no** tool actions |
 
 Backend parity: at least one post interpreted under both `claude` and `codex`,
 producing schema-valid action lists from each.

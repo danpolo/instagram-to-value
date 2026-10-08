@@ -16,7 +16,7 @@ family immediately instead of sleeping out the window. A 5xx rotates too:
 "currently experiencing high demand" is per-model backend load, and the
 original code slept through it for no reason.
 
-**Why this order.** Measured on the DcgAqIADbs2 Hebrew carousel against the
+**Why this order.** Measured on the SynCode0048 Hebrew carousel against the
 known-good slide-1 headline:
   - gemini-3.5-flash       exact on every run, both API surfaces  -> first
   - gemini-3.6-flash       exact, but ~20s vs ~9s

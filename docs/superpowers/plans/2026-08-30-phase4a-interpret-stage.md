@@ -2541,19 +2541,19 @@ def test_is_self_referential():
 
 def test_tier1_creator_replies_filters_by_author(mocker=None):
     comments = [
-        {"author": "networkchuck", "text": "Get it at https://zoxide.dev/"},
+        {"author": "synthetic_creator_09", "text": "Get it at https://zoxide.dev/"},
         {"author": "randomfan", "text": "also try https://not-the-creator.com/"},
     ]
-    assert resolve_tools.tier1_creator_replies(comments, "networkchuck") == ["https://zoxide.dev/"]
+    assert resolve_tools.tier1_creator_replies(comments, "synthetic_creator_09") == ["https://zoxide.dev/"]
 
 
 def test_tier1_creator_replies_excludes_self_referential():
-    comments = [{"author": "networkchuck", "text": "see https://instagram.com/p/other/"}]
-    assert resolve_tools.tier1_creator_replies(comments, "networkchuck") == []
+    comments = [{"author": "synthetic_creator_09", "text": "see https://instagram.com/p/other/"}]
+    assert resolve_tools.tier1_creator_replies(comments, "synthetic_creator_09") == []
 
 
 def test_tier1_creator_replies_no_channel_returns_empty():
-    comments = [{"author": "networkchuck", "text": "https://x.com"}]
+    comments = [{"author": "synthetic_creator_09", "text": "https://x.com"}]
     assert resolve_tools.tier1_creator_replies(comments, None) == []
 
 
@@ -2641,7 +2641,7 @@ python3 -c "
 import json, sys
 sys.path.insert(0, 'scripts')
 import resolve_tools
-for sc in ['Dce_LrgCrFA', 'DW1O6ZBEfDa', 'DcmLKiSF75h']:
+for sc in ['SynCode0046', 'SynCode0004', 'SynCode0054']:
     info = json.load(open(f'media/{sc}/{sc}.info.json'))
     result = resolve_tools.resolve_pure_tiers(info.get('description', ''), info.get('comments', []), info.get('channel'))
     print(sc, result)
@@ -3039,10 +3039,10 @@ def test_load_post_context_reads_video_post(tmp_path):
     media_dir.mkdir(parents=True)
     (media_dir / "ABC.info.json").write_text(json.dumps({
         "description": "caption", "comments": [{"author": "x", "text": "y"}],
-        "channel": "networkchuck", "duration": 120}))
+        "channel": "synthetic_creator_09", "duration": 120}))
     context = interpret.load_post_context("ABC", extracted_root, media_root)
     assert context["description"] == "caption"
-    assert context["channel"] == "networkchuck"
+    assert context["channel"] == "synthetic_creator_09"
     assert context["duration_s"] == 120
 
 
@@ -3053,10 +3053,10 @@ def test_load_post_context_reads_image_post(tmp_path):
     (extracted_root / "IMG.json").write_text(json.dumps({"text": "ocr text", "media_type": "image"}))
     media_dir = media_root / "IMG"
     media_dir.mkdir(parents=True)
-    (media_dir / "IMG_01.jpg.json").write_text(json.dumps({"description": "caption", "username": "ynetgram"}))
+    (media_dir / "IMG_01.jpg.json").write_text(json.dumps({"description": "caption", "username": "synthetic_creator_19"}))
     context = interpret.load_post_context("IMG", extracted_root, media_root)
     assert context["description"] == "caption"
-    assert context["channel"] == "ynetgram"
+    assert context["channel"] == "synthetic_creator_19"
 
 
 def test_interpret_post_happy_path_single_agent_call(tmp_path, monkeypatch):
@@ -3579,7 +3579,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 - [ ] **Step 1: Confirm the 7 posts are still on disk untouched**
 
 ```bash
-for sc in Dce_LrgCrFA DW1O6ZBEfDa DcmLKiSF75h DchEg-1PNFF DbsDXkgJ_FB DcblDAVNrgn DcgAqIADbs2; do
+for sc in SynCode0046 SynCode0004 SynCode0054 SynCode0049 SynCode0030 SynCode0044 SynCode0048; do
   test -f extracted/$sc.json && echo "$sc: OK" || echo "$sc: MISSING"
 done
 ```
@@ -3590,13 +3590,13 @@ Expected: all 7 print OK (they were present at session start and the backfill dr
 
 ```bash
 mkdir -p /tmp/phase4a-verify
-time python3 scripts/interpret.py Dce_LrgCrFA --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/Dce_LrgCrFA.json
-python3 scripts/interpret.py DW1O6ZBEfDa    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/DW1O6ZBEfDa.json
-python3 scripts/interpret.py DcmLKiSF75h    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/DcmLKiSF75h.json
-python3 scripts/interpret.py DchEg-1PNFF    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/DchEg-1PNFF.json
-python3 scripts/interpret.py DbsDXkgJ_FB    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/DbsDXkgJ_FB.json
-python3 scripts/interpret.py DcblDAVNrgn    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/DcblDAVNrgn.json
-python3 scripts/interpret.py DcgAqIADbs2    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/DcgAqIADbs2.json
+time python3 scripts/interpret.py SynCode0046 --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/SynCode0046.json
+python3 scripts/interpret.py SynCode0004    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/SynCode0004.json
+python3 scripts/interpret.py SynCode0054    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/SynCode0054.json
+python3 scripts/interpret.py SynCode0049    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/SynCode0049.json
+python3 scripts/interpret.py SynCode0030    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/SynCode0030.json
+python3 scripts/interpret.py SynCode0044    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/SynCode0044.json
+python3 scripts/interpret.py SynCode0048    --staging-root /tmp/phase4a-verify/staging > /tmp/phase4a-verify/SynCode0048.json
 ```
 
 Record the `real`/`user`/`sys` line from `time` and each proposal's `"agent_calls"` field — Task 13's pilot brief needs both.
@@ -3607,20 +3607,20 @@ Record the `real`/`user`/`sys` line from `time` and each proposal's `"agent_call
 python3 -c "
 import json
 bar = {
-    'Dce_LrgCrFA': {'package_install', 'shell_snippet'},
-    'DW1O6ZBEfDa': {'git_repo'},
-    'DcmLKiSF75h': {'package_install'},
-    'DchEg-1PNFF': {'calendar_event'},
-    'DbsDXkgJ_FB': {'rule', 'skill'},  # either counts
-    'DcblDAVNrgn': set(),
-    'DcgAqIADbs2': set(),
+    'SynCode0046': {'package_install', 'shell_snippet'},
+    'SynCode0004': {'git_repo'},
+    'SynCode0054': {'package_install'},
+    'SynCode0049': {'calendar_event'},
+    'SynCode0030': {'rule', 'skill'},  # either counts
+    'SynCode0044': set(),
+    'SynCode0048': set(),
 }
 for sc, expected in bar.items():
     data = json.load(open(f'/tmp/phase4a-verify/{sc}.json'))
     got = {a['type'] for a in data['actions']}
-    if sc in ('DcblDAVNrgn', 'DcgAqIADbs2'):
+    if sc in ('SynCode0044', 'SynCode0048'):
         ok = not (got - {'discard', 'unsupported'})  # 'no tool actions' -- discard/note-only is fine
-    elif sc == 'DbsDXkgJ_FB':
+    elif sc == 'SynCode0030':
         ok = bool(got & expected)
     else:
         ok = expected <= got
@@ -3639,11 +3639,11 @@ python3 scripts/agents_lib.py "reply with exactly: OK" --backend codex
 Confirms codex is actually callable non-interactively before spending a real interpret run on it. Then:
 
 ```bash
-python3 scripts/interpret.py DcmLKiSF75h --backend codex --staging-root /tmp/phase4a-verify/staging-codex \
-  > /tmp/phase4a-verify/DcmLKiSF75h.codex.json
+python3 scripts/interpret.py SynCode0054 --backend codex --staging-root /tmp/phase4a-verify/staging-codex \
+  > /tmp/phase4a-verify/SynCode0054.codex.json
 python3 -c "
 import json
-data = json.load(open('/tmp/phase4a-verify/DcmLKiSF75h.codex.json'))
+data = json.load(open('/tmp/phase4a-verify/SynCode0054.codex.json'))
 assert data['backend'] == 'codex'
 assert data['actions'], 'codex produced zero actions'
 print('codex parity OK:', [a['type'] for a in data['actions']], 'agent_calls:', data['agent_calls'])
@@ -3654,16 +3654,16 @@ If `build_cmd`'s codex invocation needs adjustment (e.g. `--search`/`--output-sc
 
 - [ ] **Step 5: Measure the tier-4/tier-3 escalation cost**
 
-None of the 7 corpus posts hit tier 4/3 in practice (Task 9 Step 4 already confirmed tiers 1-2 find nothing for all 7, and the corpus's tools are named directly in the transcript/caption — see the design note there). To get a real number for the pilot brief, force one post through the escalation path by using a copy of `DW1O6ZBEfDa`'s data with the tool name redacted from the caption/transcript, so `unnamed_tool.present` is genuinely true:
+None of the 7 corpus posts hit tier 4/3 in practice (Task 9 Step 4 already confirmed tiers 1-2 find nothing for all 7, and the corpus's tools are named directly in the transcript/caption — see the design note there). To get a real number for the pilot brief, force one post through the escalation path by using a copy of `SynCode0004`'s data with the tool name redacted from the caption/transcript, so `unnamed_tool.present` is genuinely true:
 
 ```bash
 mkdir -p /tmp/phase4a-verify/extracted /tmp/phase4a-verify/media/FAKE01
 python3 -c "
 import json, re
-d = json.load(open('extracted/DW1O6ZBEfDa.json'))
+d = json.load(open('extracted/SynCode0004.json'))
 d['text'] = re.sub(r'Mem Palace|Mila Jovovich|Milla Jovovich', 'this tool', d['text'], flags=re.I)
 json.dump(d, open('/tmp/phase4a-verify/extracted/FAKE01.json', 'w'))
-info = json.load(open('media/DW1O6ZBEfDa/DW1O6ZBEfDa.info.json'))
+info = json.load(open('media/SynCode0004/SynCode0004.info.json'))
 info['description'] = re.sub(r'Mem Palace|Mila Jovovich|Milla Jovovich', 'this tool', info['description'], flags=re.I)
 json.dump(info, open('/tmp/phase4a-verify/media/FAKE01/FAKE01.info.json', 'w'))
 "
@@ -3729,7 +3729,7 @@ Read the current file first, then rewrite it with real numbers filled in for eve
 
 1. Wall-clock and agent-call count for one interpret run (Task 12 Step 2's `time` output + `agent_calls` field).
 2. Agent-call cost of a tier-4-escalating post vs. one that stops at call #1 (Task 12 Step 5's `FAKE01` result vs. Step 2's real single-call posts).
-3. How many posts to send for the pilot and what mix of creators/content types would stress the registry hardest — the drained 49 are all `@chase.h.ai`; the 7-post design corpus already spans `@networkchuck` (3), `@chase.h.ai` (1), `@pnaiplus` (1), `@ynetgram` (1) and one Apple-official image post, so recommend Dan send a deliberately different mix: at least one carousel from a non-Hebrew creator (the corpus has zero), one post that genuinely hides its tool name behind "comment X" (the corpus has zero — every post in it names its tool directly, per Task 9 Step 4's finding), and one post with a real creator-authored comment link (also zero in the corpus) so tiers 1/2 get real exercise instead of always falling through to the agent.
+3. How many posts to send for the pilot and what mix of creators/content types would stress the registry hardest — the drained 49 are all `@synthetic_creator_02`; the 7-post design corpus already spans `@synthetic_creator_09` (3), `@synthetic_creator_02` (1), `@synthetic_creator_13` (1), `@synthetic_creator_19` (1) and one Apple-official image post, so recommend Dan send a deliberately different mix: at least one carousel from a non-Hebrew creator (the corpus has zero), one post that genuinely hides its tool name behind "comment X" (the corpus has zero — every post in it names its tool directly, per Task 9 Step 4's finding), and one post with a real creator-authored comment link (also zero in the corpus) so tiers 1/2 get real exercise instead of always falling through to the agent.
 4. How long the pilot will take given Task 12's measured numbers (posts × wall-clock estimate).
 5. What got built this session (list Tasks 1-12's deliverables), what got deferred (Phase 4b's ~19 remaining handlers; the daily watchlist walk, weekly digest and `while True` daemon loop are Phase 5b; Google Calendar MCP integration for `calendar_event`, deferred per Task 6's note; `shell_snippet`'s "Keep both" rough edge, Task 5's note), and any handler that turned out shakier than expected during Task 12's live verification (fill in from what actually happened — do not claim "everything worked perfectly" unless it genuinely did).
 6. The real drain progress/ETA from Step 1.

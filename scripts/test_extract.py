@@ -158,7 +158,7 @@ def test_build_payload_carries_model_and_image():
 
 def test_strip_engine_markers_removes_wrapper():
     # Engine 3 wraps some responses and not others -- observed on slides 04/05
-    # of DcgAqIADbs2 but not 01-03.
+    # of SynCode0048 but not 01-03.
     raw = "--- OCR Start ---\nשלום עולם\n--- OCR End ---"
     assert ocr_ocrspace.strip_engine_markers(raw) == "שלום עולם"
 

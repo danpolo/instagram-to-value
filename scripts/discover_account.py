@@ -5,7 +5,7 @@ recent posts (authenticated, throttled) and enqueue up to posts_cap/days_cap
 of them, whichever cap hits first. Existence of pages/<username>.json with
 backfill.done=true means "watched" -- no separate watchlist file.
 
-Enumeration mechanism verified live 2026-08-30 against @networkchuck (see the
+Enumeration mechanism verified live 2026-08-30 against @synthetic_creator_09 (see the
 Phase 3 design spec): `gallery-dl <profile>/posts/ --post-range 1-N -j`
 returns a JSON array of [type_code, metadata] entries; type==2 entries are
 posts carrying post_shortcode/post_date/owner_id/username, newest-first.

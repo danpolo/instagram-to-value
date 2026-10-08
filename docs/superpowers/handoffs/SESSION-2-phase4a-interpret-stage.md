@@ -114,12 +114,12 @@ regressions.
 
 | Shortcode | Expected |
 |---|---|
-| `Dce_LrgCrFA` | `package_install` **and** `shell_snippet` |
-| `DW1O6ZBEfDa` | `git_repo` targeting `~/tools/` |
-| `DcmLKiSF75h` | `package_install` (termshark) |
-| `DchEg-1PNFF` | `calendar_event` dated 2026-09-09 |
-| `DbsDXkgJ_FB` | `rule` or `skill` |
-| `DcblDAVNrgn`, `DcgAqIADbs2` | **no** tool actions |
+| `SynCode0046` | `package_install` **and** `shell_snippet` |
+| `SynCode0004` | `git_repo` targeting `~/tools/` |
+| `SynCode0054` | `package_install` (termshark) |
+| `SynCode0049` | `calendar_event` dated 2026-09-09 |
+| `SynCode0030` | `rule` or `skill` |
+| `SynCode0044`, `SynCode0048` | **no** tool actions |
 
 **Backend parity:** at least one post interpreted under both `claude` and
 `codex`, each returning a schema-valid action list.

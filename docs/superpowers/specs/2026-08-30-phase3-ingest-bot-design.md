@@ -108,7 +108,7 @@ Implements §4.5.
   2. Run, as one subprocess:
      `gallery-dl https://instagram.com/<username>/posts/ --post-range 1-{posts_cap}
      -j --sleep-request 8-18 --cookies <cookies>` — **verified live during
-     design** against `@networkchuck`: returns one JSON array of
+     design** against `@synthetic_creator_09`: returns one JSON array of
      `[type_code, metadata]` entries, `type==2` entries are posts with
      `post_shortcode`, `post_date` (`"YYYY-MM-DD HH:MM:SS"`), `owner_id`,
      `username`, newest-first. `--sleep-request 8-18` throttles between the

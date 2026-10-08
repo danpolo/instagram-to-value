@@ -837,19 +837,19 @@ def test_is_self_referential():
 
 def test_tier1_creator_replies_filters_by_author():
     comments = [
-        {"author": "networkchuck", "text": "Get it at https://zoxide.dev/"},
+        {"author": "synthetic_creator_09", "text": "Get it at https://zoxide.dev/"},
         {"author": "randomfan", "text": "also try https://not-the-creator.com/"},
     ]
-    assert resolve_tools.tier1_creator_replies(comments, "networkchuck") == ["https://zoxide.dev/"]
+    assert resolve_tools.tier1_creator_replies(comments, "synthetic_creator_09") == ["https://zoxide.dev/"]
 
 
 def test_tier1_creator_replies_excludes_self_referential():
-    comments = [{"author": "networkchuck", "text": "see https://instagram.com/p/other/"}]
-    assert resolve_tools.tier1_creator_replies(comments, "networkchuck") == []
+    comments = [{"author": "synthetic_creator_09", "text": "see https://instagram.com/p/other/"}]
+    assert resolve_tools.tier1_creator_replies(comments, "synthetic_creator_09") == []
 
 
 def test_tier1_creator_replies_no_channel_returns_empty():
-    comments = [{"author": "networkchuck", "text": "https://x.com"}]
+    comments = [{"author": "synthetic_creator_09", "text": "https://x.com"}]
     assert resolve_tools.tier1_creator_replies(comments, None) == []
 
 
@@ -939,10 +939,10 @@ def test_load_post_context_reads_video_post(tmp_path):
     media_dir.mkdir(parents=True)
     (media_dir / "ABC.info.json").write_text(json.dumps({
         "description": "caption", "comments": [{"author": "x", "text": "y"}],
-        "channel": "networkchuck", "duration": 120}))
+        "channel": "synthetic_creator_09", "duration": 120}))
     context = interpret.load_post_context("ABC", extracted_root, media_root)
     assert context["description"] == "caption"
-    assert context["channel"] == "networkchuck"
+    assert context["channel"] == "synthetic_creator_09"
     assert context["duration_s"] == 120
 
 
@@ -953,10 +953,10 @@ def test_load_post_context_reads_image_post(tmp_path):
     (extracted_root / "IMG.json").write_text(json.dumps({"text": "ocr text", "media_type": "image"}))
     media_dir = media_root / "IMG"
     media_dir.mkdir(parents=True)
-    (media_dir / "IMG_01.jpg.json").write_text(json.dumps({"description": "caption", "username": "ynetgram"}))
+    (media_dir / "IMG_01.jpg.json").write_text(json.dumps({"description": "caption", "username": "synthetic_creator_19"}))
     context = interpret.load_post_context("IMG", extracted_root, media_root)
     assert context["description"] == "caption"
-    assert context["channel"] == "ynetgram"
+    assert context["channel"] == "synthetic_creator_19"
 
 
 def test_interpret_post_happy_path_single_agent_call(tmp_path, monkeypatch):
@@ -1453,15 +1453,15 @@ def test_format_proposal_message_always_shows_the_shortcode():
     """Found live 2026-09-11: the shortcode was only a *fallback* for a missing
     summary, so every real proposal rendered without its id. Dan could read
     `/pending` on his phone but had no way to tell which message was the
-    `DbJvV3BpnO6` referred to in chat, the docs and the logs. It must be at a
+    `SynCode0018` referred to in chat, the docs and the logs. It must be at a
     fixed position — first thing on the first line — so a column of proposals
     can be scanned without reading each summary to the end."""
     proposal = {
-        "shortcode": "DbJvV3BpnO6", "summary": "Install the Impeccable and Taste skills",
+        "shortcode": "SynCode0018", "summary": "Install the Impeccable and Taste skills",
         "resolver": {"status": "not_found"},
         "actions": [{"id": "a1", "type": "skill_install", "risk": "exec",
                        "payload": {"name": "impeccable"}}],
     }
     text = staging_lib.format_proposal_message(proposal, {"skill_install": lambda p: f"install {p['name']}"})
-    assert text.splitlines()[0].startswith("DbJvV3BpnO6")
+    assert text.splitlines()[0].startswith("SynCode0018")
     assert "Install the Impeccable and Taste skills" in text

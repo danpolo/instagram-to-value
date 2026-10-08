@@ -2,7 +2,7 @@
 """Phase 2 Hebrew/escalation OCR *primary*: OCR.space Engine 3.
 
 Replaces Gemini as the first escalation target for images PP-OCRv6 can't read
-(PLAN.md sec 0 Correction 1). Chosen after a head-to-head on the DcgAqIADbs2
+(PLAN.md sec 0 Correction 1). Chosen after a head-to-head on the SynCode0048
 Hebrew carousel: Engine 3 reproduced the known-good slide-1 headline
 byte-for-byte, read all 5 slides cleanly in ~2s each, and -- unlike several
 Gemini vision tiers -- did not invent text for the blurry background signage
@@ -49,7 +49,7 @@ MAX_UPLOAD_BYTES = 1024 * 1024
 DOWNSCALE_WIDTH = 1080  # Instagram's own native slide width
 
 # Engine 3 wraps some -- not all -- responses in these markers. Observed on
-# slides 04 and 05 of DcgAqIADbs2 but not 01-03, so strip unconditionally
+# slides 04 and 05 of SynCode0048 but not 01-03, so strip unconditionally
 # rather than branching on it.
 ENGINE_MARKER_RE = re.compile(r"^\s*---\s*OCR (?:Start|End)\s*---\s*$", re.MULTILINE)
 

@@ -3,7 +3,7 @@
 # via search-engine indexes, since Instagram's own enumeration APIs require auth.
 set -uo pipefail
 
-USER_NAME="${1:-networkchuck}"
+USER_NAME="${1:-synthetic_creator_09}"
 OUT="${2:-out/urls.txt}"
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
 RAW=$(mktemp)

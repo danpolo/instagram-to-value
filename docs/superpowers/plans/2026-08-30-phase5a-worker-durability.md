@@ -334,8 +334,8 @@ No tests — documentation only.
 
 - [x] **Step 1: Close item #2** (Groq API key). Change the row to record it
   resolved, citing the two real reconciliation runs already in §7: Phase 2's
-  87.1% (English reel `DW1O6ZBEfDa`) and Phase 3's 93.5%
-  (`DbsDXkgJ_FB`, §9 facts).
+  87.1% (English reel `SynCode0004`) and Phase 3's 93.5%
+  (`SynCode0030`, §9 facts).
 
 - [x] **Step 2: Close item #5** (unused instaloader venv). Delete it, then
   mark resolved:
@@ -408,11 +408,11 @@ Record the PID (`echo $!` or `pgrep -f "worker.py --once"`).
   in plain `/tmp/`) died along with the whole real host reboot at
   `2026-08-30 22:03:34` — the box rebooted mid-drain, not a sandbox/tool
   artifact. That first run still got real value: it drained 5 real jobs
-  (`DcNELNupJRh`, `DcOzCuYJXX4`, `DcFeZa0JgXi`, plus 2 more) and, when killed
+  (`SynCode0038`, `SynCode0041`, `SynCode0035`, plus 2 more) and, when killed
   mid-ASR by a deliberate `SIGKILL` test *before* the reboot, proved
   `requeue_orphans()` live for the first time.
 - The reboot itself produced a **second, unplanned** proof of the same fix:
-  it orphaned `Dcez-FApTe7` in `jobs/running/`, and the relaunch requeued it
+  it orphaned `SynCode0047` in `jobs/running/`, and the relaunch requeued it
   automatically with no code change needed.
 - Process-tree check at close (`ps -o pid,ppid,pgid,sid,tty`) confirmed the
   relaunched drain is its own session leader with no controlling tty (`SID`

@@ -5,7 +5,7 @@ Visual plan: `~/.agent/diagrams/itv-provenance-and-benchmarks-plan.html` (delive
 
 ## What triggered this
 
-Dan ran `/pending`, hit `DbJvV3BpnO6`, and could not decide. The proposal asks to install
+Dan ran `/pending`, hit `SynCode0018`, and could not decide. The proposal asks to install
 three skills and says nothing about any of them — not in the `/pending` line, not behind
 **Show full**. His words: *"im not approving anything without knowing what it is."*
 
@@ -30,14 +30,14 @@ All three fetched live 2026-09-11 from the GitHub REST API and `skills.sh/api/se
 
 - `leonxlnx/taste-skill` has **no git tags**, so the video's "Taste 2.0" claim is not
   verifiable from the repo.
-- `a3` is not in the video at all. It comes from a comment by `fuckyeahtaylor` in
-  `media/DbJvV3BpnO6/DbJvV3BpnO6.info.json` — the repo's own author advertising it
+- `a3` is not in the video at all. It comes from a comment by `synthetic_creator_04` in
+  `media/SynCode0018/SynCode0018.info.json` — the repo's own author advertising it
   (*"that led me to build page-foundry … npx skills add taylorbanks/page-foundry"*).
   The only other cached comment on the post is *"Don't fall for this guy's BS."*
   Both comments were already on disk when the proposal was written; the proposal
   surfaced neither and called `a3` "comment-recommended".
 
-**Decision: `DbJvV3BpnO6` stays pending.** Re-render it after Phase A and decide then.
+**Decision: `SynCode0018` stays pending.** Re-render it after Phase A and decide then.
 
 ## Decisions locked (do not reopen)
 
@@ -87,7 +87,7 @@ only an explicit Remove tap deletes anything.
   A token in `secrets.env` (5,000/h) is still worth adding — the 60/h is per-IP and shared
   with anything else on this machine, and a re-run inside the same hour doubles the draw —
   but it is headroom, not a blocker.
-- **Self-promotion detection is a heuristic.** `fuckyeahtaylor` → `taylorbanks` was
+- **Self-promotion detection is a heuristic.** `synthetic_creator_04` → `taylorbanks` was
   inferred from the install command in the comment text. The flag should claim only what
   is checkable — *the name came from a comment, and that comment links the repo it
   recommends* — never identity.
@@ -101,7 +101,7 @@ only an explicit Remove tap deletes anything.
 - `python -m pytest -q` green, with new `scripts/test_enrich.py` covering the pure
   classifier and flag rules against injected fetcher stubs.
 - `python scripts/enrich.py --pending` then re-read
-  `staging/DbJvV3BpnO6/proposal.json`: `a1`/`a2` clean, `a3` carries `not_in_video`,
+  `staging/SynCode0018/proposal.json`: `a1`/`a2` clean, `a3` carries `not_in_video`,
   `self_promoted_in_comment`, `low_adoption`, `solo_author`, `not_in_directory`.
 - Re-run it: byte-identical result (idempotent).
 - Restart `itv-bot` (tmux `kill-session` + `new-session`, see SESSION-4 facts) and run
