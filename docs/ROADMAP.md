@@ -130,6 +130,10 @@ notes: >
   docs/PLAN.md §3 phase 03. Done when: A Reel URL enters acquisition exactly once;
   replay/restart does not duplicate processing; explicit failure is recoverable (I3/I9).
   Reuse candidates: scripts/telegram_bot.py, scripts/jobs_lib.py (PLAN §6; risky_set).
+  Shared bot token: since 2026-10-08 the maestro controller polls the ITV bot token
+  (TELEGRAM_BOT_TOKEN in .env, Dan's decision). Two pollers on one token conflict, so
+  before this phase's intake polls Telegram, decide with Dan how the bot is shared (one
+  poller that routes, or a separate maestro bot).
 ```
 
 ```yaml
