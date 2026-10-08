@@ -88,3 +88,9 @@ these one-line forms exist for maestro's reports.
 - Adapters: `adapters/` (`test` required, `eval`/`smoke`/`deploy`/`healthcheck`/`latency`
   optional — see `DESIGN.md` §4 in the maestro repo for the full contract)
 - Design docs: `CONTEXT.md`, `docs/adr/`, `docs/PLAN.md`, `PROJECT-BRIEF.md`
+
+## Graduated-task markers (auto-maintained)
+
+_Appended by `scripts/mark_task_complete.py` on graduation. The marker comment is what `scripts/check_roadmap_consistency.py` looks for; feel free to enrich the prose or move the entry into the relevant section above — just keep the marker._
+
+- **01-runtime-evidence** — Runtime evidence: answer DATA-001 (QuotaPulse) and DATA-002 (runtime, sandbox, agents) (graduated 2026-10-08) <!-- graduated: 01-runtime-evidence -->

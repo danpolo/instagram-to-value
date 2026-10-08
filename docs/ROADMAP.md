@@ -79,31 +79,34 @@ plan's text, verbatim. Only `01` and `04` are released (the P12 second pilot, Da
 `scope` and verifications at release. `09` and `12` are the plan's operator phases.
 
 ```yaml
-id: 01-runtime-evidence
+id: 01-runtime-evidence-followups
+status: open
 mode: autonomous
-deps: []
-scope: [server-report.local.md]
-title: "Runtime evidence: answer DATA-001 (QuotaPulse) and DATA-002 (runtime, sandbox, agents)"
-notes: >
-  docs/PLAN.md §3 phase 01. Done when: the server report answers DATA-001 and
-  DATA-002 with paths, commands, versions and redacted evidence; no secret copied into
-  report. Follow AGENT-DATA-REQUEST.md exactly: keep the DATA-001/DATA-002 ids, report the
-  repository/commit inspected, read-only commands only, redact, never print token values
-  (~/.quotapulse/.bridge_token, .env files), do not change QuotaPulse or any project, do
-  not consume paid quota, do not start itv-bot/itv-worker. Starting points (docs/PLAN.md
-  §6): scripts/quota_router.py already calls the QuotaPulse bridge
-  (~/projects/QuotaPulse/bridge/bridge.py, GET /usage, `pace_delta`) — verify the
-  selection semantics and sign against QuotaPulse's own source, do not trust the old
-  docstring; scripts/agents_lib.py shows the claude/codex/agy headless invocations. Leave
-  DATA-003 to phase 02 (write "DATA-003: out of scope for phase 01"). The report is the
-  only file written; this phase makes no design decisions.
+deps:
+- 01-runtime-evidence
+hold: false
+followups_of: 01-runtime-evidence
+title: Review follow-ups of 01-runtime-evidence
+short_desc: Do or decline, with a reason, each follow-up 01-runtime-evidence's reviewers recorded when
+  they accepted it; no new scope.
+scope:
+- server-report.local.md
+acceptance_criteria:
+- '(review note about the server report, not published)'
+- '(review note about the server report, not published)'
+- '(review note about the server report, not published)'
+- '(review note about the server report, not published)'
 verifications:
-  - id: V1
-    kind: auto
-    cmd: "grep -q '^## DATA-001' server-report.local.md && grep -q '^## DATA-002' server-report.local.md"
-  - id: V2
-    kind: auto
-    cmd: "! grep -Eiq '(bot[0-9]{6,}:[A-Za-z0-9_-]{30,}|sk-[A-Za-z0-9]{20,}|bearer [A-Za-z0-9._-]{20,})' server-report.local.md"
+- id: V1
+  kind: auto
+  cmd: grep -q '^## DATA-001' server-report.local.md && grep -q '^## DATA-002' server-report.local.md
+- id: V2
+  kind: auto
+  cmd: '! grep -Eiq ''(bot[0-9]{6,}:[A-Za-z0-9_-]{30,}|sk-[A-Za-z0-9]{20,}|bearer [A-Za-z0-9._-]{20,})''
+    server-report.local.md'
+notes: 'Queued by maestro when 01-runtime-evidence was accepted: its reviewers raised these as follow-ups
+  (non-blocking). Each acceptance criterion is one item, with the review round that raised it. Check first
+  that each is still relevant.'
 ```
 
 ```yaml
