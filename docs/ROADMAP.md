@@ -191,7 +191,7 @@ notes: >
 id: 07-approval-ledger
 mode: autonomous
 hold: true
-deps: [03-selected-intake, 06-safe-experiments]
+deps: [06-safe-experiments]
 title: "Approval ledger: privileged-test and bounded integration-plan approvals"
 notes: >
   docs/PLAN.md §3 phase 07. Done when: Approve/Decline/Approve-with-notes,
@@ -215,7 +215,7 @@ notes: >
 id: 09-operator-gates
 mode: needs-dan
 hold: true
-deps: [07-approval-ledger, 08-agent-executor]
+deps: [08-agent-executor]
 title: "Operator gates: provision bot access, answer privileged-test requests, approve real plans"
 notes: >
   docs/PLAN.md §3 phase 09 (operator). Done when: Bot works with operator-provisioned
@@ -227,7 +227,7 @@ notes: >
 id: 10-first-value
 mode: autonomous
 hold: true
-deps: [02-acquisition-gate, 03-selected-intake, 04-quota-adapter, 05-setup-evaluation, 06-safe-experiments, 08-agent-executor, 09-operator-gates]
+deps: [09-operator-gates]
 title: "First value: one real selected Reel end to end, with an approved verified live change"
 notes: >
   docs/PLAN.md §3 phase 10. Done when: One real selected Reel receives an evidence-backed
@@ -277,7 +277,7 @@ notes: >
 id: 14-screening-capacity
 mode: autonomous
 hold: true
-deps: [04-quota-adapter, 13-watchlist-ingestion, 12-profile-rollout]
+deps: [13-watchlist-ingestion, 12-profile-rollout]
 title: "Cheap screening, quota-aware budgeting, creator scoring, probation and conditional eviction"
 notes: >
   docs/PLAN.md §3 phase 14. Done when: Cases for 20 resolved Reels, uncertain outcomes,
@@ -289,7 +289,7 @@ notes: >
 id: 15-digest-retention
 mode: autonomous
 hold: true
-deps: [07-approval-ledger, 13-watchlist-ingestion]
+deps: [13-watchlist-ingestion]
 title: "Daily watched-creator digest, per-proposal controls, outcome-tier retention"
 notes: >
   docs/PLAN.md §3 phase 15. Done when: Manual results remain individual; watch findings
@@ -301,7 +301,7 @@ notes: >
 id: 16-recovery-release
 mode: autonomous
 hold: true
-deps: [11-profile-tooling, 14-screening-capacity, 15-digest-retention]
+deps: [14-screening-capacity, 15-digest-retention]
 title: "Metrics, interrupted-run replay, security regression and operational checks"
 notes: >
   docs/PLAN.md §3 phase 16. Done when: Forced restart, storage cleanup, failing
