@@ -73,3 +73,7 @@ htmlcov/
 # agent outputs. bench.md drafts stay tracked.
 state/
 benchmarks/*/runs/
+
+# --- maestro (DESIGN.md §10 scaffolding) -------------------------------
+.orchestrator/
+.venv/

@@ -1,0 +1,29 @@
+# /etc/systemd/system/instagram-to-value-watchdog.service
+#
+# The service owns one named TMUX session directly.  This follows the operator's
+# current generated-service contract: Type=forking with tmux as ExecStart, so the
+# session remains auditable with `tmux attach -t instagram-to-value-watchdog`.
+#
+# The unit's name matches what it runs: `maestro watchdog` (maestro/watchdog.py,
+# extracted in M4b), which supervises the orchestrator and launches `maestro run`
+# itself in the shared `agents` tmux session.
+#
+# TMUX owns the long-running process, so systemd cannot infer the watchdog's exit
+# status.  RemainAfterExit keeps service ownership explicit; health/reconciliation
+# must inspect the named session.  A HALT remains stopped until an operator clears
+# the sentinel and restarts the unit.
+[Unit]
+Description=instagram-to-value — maestro watchdog (supervises the orchestrator loop)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+RemainAfterExit=yes
+WorkingDirectory=/home/dan/projects/instagram-to-value
+ExecStartPre=-/usr/bin/tmux kill-session -t "instagram-to-value-watchdog"
+ExecStart=/usr/bin/tmux new-session -d -s "instagram-to-value-watchdog" -n main -c /home/dan/projects/instagram-to-value "set -a; [ ! -f .env ] || . ./.env; set +a; MAESTRO_REPO=. exec ./.venv/bin/maestro watchdog"
+ExecStop=-/usr/bin/tmux kill-session -t "instagram-to-value-watchdog"
+
+[Install]
+WantedBy=multi-user.target
