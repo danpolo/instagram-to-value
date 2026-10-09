@@ -129,10 +129,10 @@ notes: >
 verifications:
   - id: V1
     kind: auto
-    cmd: ".venv/bin/python -m pytest -q tests"
+    cmd: "/home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests"
   - id: V2
     kind: auto
-    cmd: ".venv/bin/python -m pytest -q"
+    cmd: "/home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q"
 ```
 
 ```yaml
