@@ -10,7 +10,7 @@ _15 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
 |---|---|---|---|---|
 | **02-acquisition-gate** | Acquisition gate: compare credentialless tools and validate a varied public Reel corpus (DATA-003) | ⏸️ Held | ? | — |
 | **03-selected-intake** | Telegram-selected URL intake, normalization, durable state and per-Reel response | ⏸️ Held | ? | — |
-| **04-quota-adapter** | QuotaPulse adapter with protected-reserve scheduling; manual Reels outrank watches | 🟢 Running now | ? | — |
+| **04-quota-adapter-followups** | Review follow-ups of 04-quota-adapter | 🔵 Ready to run | ? | — |
 | **05-setup-evaluation** | Profile reader, fresh setup inventory, claim extraction and evaluation outcomes | ⏸️ Held | ? | — |
 | **06-safe-experiments** | Disposable untrusted-code execution and the privilege-request gate | ⏸️ Held | ? | — |
 | **07-approval-ledger** | Approval ledger: privileged-test and bounded integration-plan approvals | ⏸️ Held | ? | — |
@@ -72,23 +72,22 @@ _explained by claude-opus-5-5._
 
 _explained by claude-opus-5-5._
 
-## 04-quota-adapter — QuotaPulse adapter with protected-reserve scheduling; manual Reels outrank watches
+## 04-quota-adapter-followups — Review follow-ups of 04-quota-adapter
 
-**Status:** 🟢 Running now — Maestro has an implementer working on this right now.
+**Status:** 🔵 Ready to run — Deps are met; Maestro can run this autonomously.
 
 **Effort:** ?  
-**Depends on:** 01-runtime-evidence ✅ (done)  
+**Depends on:** 04-quota-adapter ✅ (done)  
 **How it runs:** Maestro runs it end-to-end autonomously
 
-**What & why.** This task builds the first piece of the new `itv/` package: a small scheduler that reads QuotaPulse, the tool that tracks how much of Dan's AI subscription quota is left, and decides whether an agent job runs now or waits. It keeps a protected reserve of quota. When quota is low, or the QuotaPulse reading is stale or missing, optional background work such as screening a watched creator's new Reels is put off. A Reel Dan sends himself (a selected reel) always goes ahead of watch jobs and never waits behind one. Without this, background screening could quietly use up the quota Dan needs for the Reels he actually cares about, and that is exactly what invariant I8 forbids.
+**What & why.** This task cleans up three small gaps that reviewers noted when they accepted the quota adapter (the code that decides which of Dan's AI subscriptions, such as Claude, Codex or Gemini, should run a job and when background work should wait). It adds two test cases taken directly from the documented QuotaPulse examples. The first is the real recorded Codex sample, which should be skipped because Codex was used up. The second is the case where the only usable subscription is behind pace: it still gets picked, so Dan's own requests run, but watch jobs wait. The task also fixes an inconsistency: background work currently waits on a 5-hour window that has already reset, even though the picker treats that window as fresh. That is cautious but wrong, and the fix lets watch jobs run once the window has reset (or the task records that the caution is deliberate). Last, it makes one test that is named after scheduling actually check what the scheduler does, so a passing test proves what its name says.
 
-**Where it fits.** It sits in front of every agent call ITV makes, in setup-aware evaluation and later in watched-creator screening, and decides which job gets quota and when. It takes QuotaPulse's own choice of what to run as given, as phase 01's DATA-001 evidence requires, and it uses `scripts/quota_router.py` without changing it. Later phases that call agents, especially the daily watched-creator ingest after phase 10, depend on this gate to keep background work from crowding out Dan's manual Reels.
+**Where it fits.** The quota adapter (itv/quota.py) sits between incoming work and the AI agents that run it. Every job, whether a Selected reel Dan sends by hand or a background check on a Watched creator, goes through it to choose which subscription pays for the run and whether to run now or later, so that a protected reserve of quota is left for Dan. This task adds no new features. It tightens the tests and one reserve rule so that background watch jobs stop waiting longer than they need to, while manual reels still go first and Dan's quota stays protected.
 
 <details><summary>📖 Terms in this task</summary>
 
 - **Selected reel** — a Reel URL Dan intentionally sends to the Telegram bot for ingestion.
 - **Watched creator** — the creator of a selected reel, whose eligible reels are then discovered and ingested.
-- **Setup-aware evaluation** — evaluating a reel's idea against Dan's actual tools, projects, workflows and configuration.
 - **ITV (Instagram to Value)** — this project.
 
 </details>
@@ -100,7 +99,7 @@ _explained by claude-opus-5-5._
 **Status:** ⏸️ Held — Pinned out (`hold: true`) — Maestro will not launch it until the hold is cleared.
 
 **Effort:** ?  
-**Depends on:** 03-selected-intake ⏳ (still pending), 04-quota-adapter ⏳ (still pending)  
+**Depends on:** 03-selected-intake ⏳ (still pending), 04-quota-adapter ✅ (done)  
 **How it runs:** Maestro runs it end-to-end autonomously
 
 **What & why.** This task makes ITV actually think about a Reel instead of just collecting it. It pulls the specific claims out of the Reel's transcript and on-screen text (for example 'tool X makes your agent 3× faster'), keeping a link to where each one came from. It then looks at what Dan really has right now, by reading a pilot project's Project profile and taking a fresh read-only snapshot of his tools and configs. It finishes with a concrete decision, which can be a reasoned 'don't integrate'. Today's prior attempt turns Reels into proposals without knowing Dan's setup. This task replaces that guesswork with Setup-aware evaluation. Where a claim can be measured, it records Dan's current baseline. Where it can't, it says so plainly instead of making up numbers.

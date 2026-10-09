@@ -109,30 +109,44 @@ notes: >
 ```
 
 ```yaml
-id: 04-quota-adapter
+id: 04-quota-adapter-followups
+status: open
 mode: autonomous
-deps: [01-runtime-evidence]
-scope: [itv/, tests/, conftest.py]
-title: "QuotaPulse adapter with protected-reserve scheduling; manual Reels outrank watches"
-notes: >
-  docs/PLAN.md §3 phase 04. Done when: Selection on recorded fixture states matches
-  QuotaPulse; protected-reserve and stale-data cases defer optional background work, and
-  manual jobs outrank watches (I8). Read server-report.local.md DATA-001 (phase 01) first:
-  consume QuotaPulse's canonical selection, never re-derive or reinterpret its pace sign.
-  New code is a package `itv/` at the repo root with tests under `tests/` (add a root
-  `conftest.py` if `tests/` needs the package on sys.path); it may import
-  scripts/quota_router.py (risky_set) but must not change its behaviour. Tests use
-  recorded fixtures only — no network, no live QuotaPulse call, no agent call. Reserve
-  thresholds are implementation choices; make them configuration with documented
-  defaults. Tests must fail if I8 breaks: stale/unavailable telemetry defers background
-  work, a manual job is never deferred behind a watch job.
+deps:
+- 04-quota-adapter
+hold: false
+followups_of: 04-quota-adapter
+title: Review follow-ups of 04-quota-adapter
+short_desc: Do or decline, with a reason, each follow-up 04-quota-adapter's reviewers recorded when they
+  accepted it; no new scope.
+scope:
+- itv/
+- tests/
+- conftest.py
+acceptance_criteria:
+- '(review note about the server report, not published)'
+- '(review round 1, proof_review @ 1872149dcd42) background_verdict defers on five_hour.pct > max_five_hour_pct
+  even when five_hour.resets_at has already passed (the claude_five_hour_already_reset fixture gives watch
+  jobs reason five_hour_reserve), although pick_quota treats that window as reset. The deferral is conservative
+  and lasts at most until the next /usage refresh. Rule: The 5-hour reserve check should treat a window
+  as reset the same way pick_quota does.. Scope: itv/quota.py background_verdict, five-hour check. Verify:
+  A test on claude_five_hour_already_reset asserts watch jobs run (or document the conservative choice
+  in ReserveConfig)..'
+- '(review round 1, proof_review @ 1872149dcd42) test_unavailable_telemetry_defers_background checks only
+  telemetry_state and never calls schedule. The schedule-level property is still covered by test_unreachable_bridge_defers_everything,
+  so the name overstates what this test checks. Rule: A test named for a scheduling property should assert
+  it on schedule()''s output.. Scope: tests/test_quota.py test_unavailable_telemetry_defers_background.
+  Verify: Assert that schedule(_jobs(), usage, NOW) puts w1 and w2 in deferred for the unavailable cases..'
 verifications:
-  - id: V1
-    kind: auto
-    cmd: "/home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests"
-  - id: V2
-    kind: auto
-    cmd: "/home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q"
+- id: V1
+  kind: auto
+  cmd: /home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests
+- id: V2
+  kind: auto
+  cmd: /home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q
+notes: 'Queued by maestro when 04-quota-adapter was accepted: its reviewers raised these as follow-ups
+  (non-blocking). Each acceptance criterion is one item, with the review round that raised it. Check first
+  that each is still relevant.'
 ```
 
 ```yaml

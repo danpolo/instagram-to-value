@@ -95,3 +95,4 @@ _Appended by `scripts/mark_task_complete.py` on graduation. The marker comment i
 
 - **01-runtime-evidence** — Runtime evidence: answer DATA-001 (QuotaPulse) and DATA-002 (runtime, sandbox, agents) (graduated 2026-10-08) <!-- graduated: 01-runtime-evidence -->
 - **01-runtime-evidence-followups** — Review follow-ups of 01-runtime-evidence (graduated 2026-10-08) <!-- graduated: 01-runtime-evidence-followups -->
+- **04-quota-adapter** — QuotaPulse adapter with protected-reserve scheduling; manual Reels outrank watches (graduated 2026-10-09) <!-- graduated: 04-quota-adapter -->
