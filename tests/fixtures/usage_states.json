@@ -46,6 +46,14 @@
   "stale_old_fetch": {"fetched_at": "2026-10-08T14:00:00Z",
    "claude": {"five_hour": {"pct": 10, "resets_at": "2026-10-08T19:00:00Z"}, "weekly": {"pct": 30, "resets_at": "2026-10-14T07:00:00Z", "pace_delta": 12.0}},
    "codex": null,
-   "antigravity": {"model_pools": {"gemini": null, "3p": null}}}
+   "antigravity": {"model_pools": {"gemini": null, "3p": null}}},
+  "codex_cache_recorded": {"fetched_at": "2026-10-08T15:09:30Z",
+   "claude": null,
+   "codex": {"five_hour": {"pct": 100, "resets_at": "2026-10-08T19:00:00Z", "window_minutes": 300}, "weekly": {"pct": 45, "resets_at": "2026-10-14T07:00:00Z", "window_minutes": 10080, "elapsed_percent": 20.0, "pace_delta": -25.0}, "plan": "example", "is_limited": true, "rate_limit_reason": "The usage limit has been reached"},
+   "antigravity": {"model_pools": {"gemini": null, "3p": null}}},
+  "claude_week_used_up_agy_behind": {"fetched_at": "2026-10-08T15:09:30Z",
+   "claude": {"five_hour": {"pct": 0, "resets_at": "2026-10-08T19:00:00Z"}, "weekly": {"pct": 100, "resets_at": "2026-10-14T07:00:00Z", "pace_delta": 8.0}},
+   "codex": null,
+   "antigravity": {"model_pools": {"gemini": {"five_hour": {"pct": 5, "resets_at": "2026-10-08T19:00:00Z"}, "weekly": {"pct": 70, "resets_at": "2026-10-14T07:00:00Z", "pace_delta": -2.0}}, "3p": null}}}
  }
 }
