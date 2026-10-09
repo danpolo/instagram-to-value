@@ -2,7 +2,7 @@
 
 **Auto-generated from `docs/ROADMAP.md` + `.orchestrator/state.json` by `scripts/gen_upcoming.py` — do not hand-edit.** This is the human-facing companion to the machine `docs/ROADMAP.md` and the `docs/dependency_map.md` graph: it explains *what* each pending task does, *why* it should help, and *what (if anything) you need to do*. Jargon is explained inline and in the [Glossary](#glossary) at the bottom.
 
-_15 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
+_14 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
 
 ## At a glance
 
@@ -10,7 +10,6 @@ _15 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
 |---|---|---|---|---|
 | **02-acquisition-gate** | Acquisition gate: compare credentialless tools and validate a varied public Reel corpus (DATA-003) | ⏸️ Held | ? | — |
 | **03-selected-intake** | Telegram-selected URL intake, normalization, durable state and per-Reel response | ⏸️ Held | ? | — |
-| **04-quota-adapter-followups** | Review follow-ups of 04-quota-adapter | 🔵 Ready to run | ? | — |
 | **05-setup-evaluation** | Profile reader, fresh setup inventory, claim extraction and evaluation outcomes | ⏸️ Held | ? | — |
 | **06-safe-experiments** | Disposable untrusted-code execution and the privilege-request gate | ⏸️ Held | ? | — |
 | **07-approval-ledger** | Approval ledger: privileged-test and bounded integration-plan approvals | ⏸️ Held | ? | — |
@@ -66,28 +65,6 @@ _explained by claude-opus-5-5._
 - **Watched creator** — the creator of a selected reel, whose eligible reels are then discovered and ingested.
 - **Acquisition validation gate** — the chosen credentialless chain must acquire every reel of the representative corpus before it is accepted.
 - **Actionable outcome** — a concrete next step derived from a reel; every selected reel needs at least one.
-- **ITV (Instagram to Value)** — this project.
-
-</details>
-
-_explained by claude-opus-5-5._
-
-## 04-quota-adapter-followups — Review follow-ups of 04-quota-adapter
-
-**Status:** 🔵 Ready to run — Deps are met; Maestro can run this autonomously.
-
-**Effort:** ?  
-**Depends on:** 04-quota-adapter ✅ (done)  
-**How it runs:** Maestro runs it end-to-end autonomously
-
-**What & why.** This task cleans up three small gaps that reviewers noted when they accepted the quota adapter (the code that decides which of Dan's AI subscriptions, such as Claude, Codex or Gemini, should run a job and when background work should wait). It adds two test cases taken directly from the documented QuotaPulse examples. The first is the real recorded Codex sample, which should be skipped because Codex was used up. The second is the case where the only usable subscription is behind pace: it still gets picked, so Dan's own requests run, but watch jobs wait. The task also fixes an inconsistency: background work currently waits on a 5-hour window that has already reset, even though the picker treats that window as fresh. That is cautious but wrong, and the fix lets watch jobs run once the window has reset (or the task records that the caution is deliberate). Last, it makes one test that is named after scheduling actually check what the scheduler does, so a passing test proves what its name says.
-
-**Where it fits.** The quota adapter (itv/quota.py) sits between incoming work and the AI agents that run it. Every job, whether a Selected reel Dan sends by hand or a background check on a Watched creator, goes through it to choose which subscription pays for the run and whether to run now or later, so that a protected reserve of quota is left for Dan. This task adds no new features. It tightens the tests and one reserve rule so that background watch jobs stop waiting longer than they need to, while manual reels still go first and Dan's quota stays protected.
-
-<details><summary>📖 Terms in this task</summary>
-
-- **Selected reel** — a Reel URL Dan intentionally sends to the Telegram bot for ingestion.
-- **Watched creator** — the creator of a selected reel, whose eligible reels are then discovered and ingested.
 - **ITV (Instagram to Value)** — this project.
 
 </details>

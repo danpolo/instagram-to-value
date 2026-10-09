@@ -1,0 +1,10 @@
+# Follow-ups
+
+Review follow-ups no task was queued for. An accepted task's follow-ups become one `<id>-followups` task; that task's own follow-ups land here instead of queueing another (maestro never chains follow-up tasks). Appended at graduation.
+
+## 04-quota-adapter
+
+_From the review of 04-quota-adapter-followups, accepted 2026-10-09:_
+
+- [ ] (review round 1, proof_review @ a88f50d356c0) itv/quota.py:16 imports the private helper `_already_reset` from scripts/quota_router.py. If quota_router renames or inlines the underscore function, `import itv.quota` raises ImportError and every caller of the adapter breaks. Nothing in the router marks that helper as public API. Rule: A module should depend only on another module's public interface. A shared predicate should be made public, or the dependency stated where it is defined.. Scope: itv/quota.py import line; scripts/quota_router.py _already_reset. Verify: Rename the helper to a public name (or add a comment or test in quota_router naming itv.quota as a consumer). Then `python -m pytest tests -q` still passes..
+- [ ] (review round 1, proof_review @ a88f50d356c0) In test_unavailable_telemetry_defers_background, both unavailable inputs (headroom with claude and codex None, whose antigravity pools are null, and None) defer through pick_quota returning None, so every reason is 'no_quota'. The 'telemetry_unavailable' branch of background_verdict cannot be reached through schedule(): pick_quota only returns a quota whose window is a dict, and for that quota telemetry_state is never 'unavailable'. The follow-up's literal criterion (w1 and w2 deferred) is met, but the branch stays dead code with no test. Rule: Every reachable verdict branch should have a test, and an unreachable one should be removed or documented.. Scope: itv/quota.py background_verdict telemetry_unavailable path; tests/test_quota.py test_unavailable_telemetry_defers_background. Verify: Remove the dead branch or document it as defensive. Or add a direct background_verdict(usage, NOW, 'claude') == 'telemetry_unavailable' assertion..
