@@ -13,7 +13,7 @@ protected reserve for other projects.
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from quota_router import pick_quota, windows
+from quota_router import _already_reset, pick_quota, windows
 
 MANUAL = "manual"
 WATCH = "watch"
@@ -94,7 +94,8 @@ def background_verdict(usage, now, quota, config=ReserveConfig()):
         return "protected_reserve"
     if weekly["pace_delta"] < config.min_pace_delta:
         return "behind_pace"
-    if (five.get("pct") or 0) > config.max_five_hour_pct:
+    # A window past its reset is empty, as pick_quota already treats it.
+    if (five.get("pct") or 0) > config.max_five_hour_pct and not _already_reset(five.get("resets_at"), now):
         return "five_hour_reserve"
     return "ok"
 

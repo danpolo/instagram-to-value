@@ -19,6 +19,8 @@ EXPECTED_PICK = {
     "claude_five_hour_spent": "codex",
     "claude_five_hour_already_reset": "claude",
     "claude_week_used_up": "agy-gemini",
+    "claude_week_used_up_agy_behind": "agy-gemini",
+    "codex_cache_recorded": None,
     "all_pace_unknown": None,
 }
 
@@ -74,10 +76,34 @@ def test_manual_never_deferred_behind_watch_in_any_state():
         assert ranks == sorted(ranks, reverse=True), name
 
 
+def test_only_qualifying_quota_behind_pace_is_picked_and_watch_deferred():
+    usage = STATES["claude_week_used_up_agy_behind"]
+    plan = schedule(_jobs(), usage, NOW)
+    assert [(d.job.id, d.quota) for d in plan.run] == [("m1", "agy-gemini"), ("m2", "agy-gemini")]
+    assert [d.job.id for d in plan.deferred] == ["w1", "w2"]
+    assert {d.reason for d in plan.deferred} == {"behind_pace"}
+
+
+def test_recorded_codex_sample_skips_codex():
+    usage = STATES["codex_cache_recorded"]
+    assert pick_quota(usage, NOW) != "codex"
+    assert {d.reason for d in schedule(_jobs(), usage, NOW).deferred} == {"no_quota"}
+
+
+def test_five_hour_window_already_reset_lets_watch_run():
+    plan = schedule(_jobs(), STATES["claude_five_hour_already_reset"], NOW)
+    assert [d.job.id for d in plan.run] == ["m1", "m2", "w1", "w2"]
+    assert not plan.deferred
+
+
 def test_unavailable_telemetry_defers_background():
     usage = dict(STATES["headroom"], claude=None, codex=None)
     assert telemetry_state(usage, NOW, "claude") == "unavailable"
     assert telemetry_state(None, NOW, "claude") == "unavailable"
+    for unavailable in (usage, None):
+        plan = schedule(_jobs(), unavailable, NOW)
+        assert not plan.run
+        assert {d.job.id for d in plan.deferred} == {"w1", "w2", "m1", "m2"}
 
 
 def test_missing_fetched_at_is_stale():
