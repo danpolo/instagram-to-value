@@ -15,26 +15,20 @@ project:
   remote: origin
   main_branch: "main"
 
-# These `models:` are defaults, not the last word: a ROADMAP task's own `model:` field
-# overrides them for that one task (implementer only). `model: opus` (a size keyword —
+# No `roles:` block: every role runs at its shipped strength. Which backend and model run
+# a role is derived from the model policy this project adopted (`maestro models status`),
+# or the shipped one when none is published, in the order of `routing.harness_order`
+# (default [claude, codex]). To change a role, state only its strength, e.g.
+# `roles: {implementer: {strength: strong}}` (maestro `docs/DESIGN.md` §17.2).
+#
+# The derived model is a default, not the last word: a ROADMAP task's own `model:` field
+# overrides it for that one task (implementer only). `model: opus` (a size keyword —
 # haiku/sonnet/opus) resolves through whichever backend actually runs the task, using
 # that backend's own keyword map — today only `claude` has one, so the same keyword on
-# `codex` has nowhere to resolve, is ignored with a warning logged, and the row below
-# applies instead. A `model:` that is not one of those three keywords is taken as a
+# `codex` has nowhere to resolve, is ignored with a warning logged, and the role's derived
+# model applies instead. A `model:` that is not one of those three keywords is taken as a
 # literal model id and passed straight through — pin one directly (e.g. `model:
 # gpt-6.1-sol`) and it is then implicitly specific to whichever backend the task runs on.
-#
-# Each role below is an explicit, empty entry: it *inherits* its backend and per-backend
-# models from the shared model policy this project adopted (`maestro models status`), or
-# from the shipped defaults when none is published. Anything written inside an entry —
-# e.g. `implementer: {backend: claude, models: {claude: claude-sonnet-5-5}}` — becomes an
-# explicit project override that shared switches report but never change.
-roles:
-  implementer:  {backend: claude, models: {claude: claude-sonnet-5-5, codex: gpt-6-luna}}
-  judge:        {backend: claude, models: {claude: claude-opus-5-5, codex: gpt-6.1-sol}}
-  diagnoser:    {backend: claude, models: {claude: claude-opus-5-5, codex: gpt-6.1-sol}}
-
-fallback_chain: [claude, codex]
 
 switch:
   on_quota_exhausted: true
@@ -50,6 +44,7 @@ switch:
 model_limits:                   # D4 — defaults shown
   claude: ~/.claude/model_context_limits.md
   codex:  ~/.codex/model_context_limits.md
+  antigravity: ~/.gemini/model_context_limits.md
 
 engineering:
   # P12 second pilot (2026-10-08): itv runs on the graph runner, same as DuetFlow.
