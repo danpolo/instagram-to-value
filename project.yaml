@@ -30,9 +30,6 @@ project:
 # literal model id and passed straight through — pin one directly (e.g. `model:
 # gpt-6.1-sol`) and it is then implicitly specific to whichever backend the task runs on.
 
-switch:
-  on_quota_exhausted: true
-  manual: true
   # `on_usage_threshold: {five_hour_pct, weekly_pct}` used to be declared here and was
   # never read by anything — an adopting project could set it and silently change nothing.
   # It also modelled the wrong shape: per-window limits cannot fire on an account whose
@@ -41,10 +38,6 @@ switch:
   # most-consumed window, whichever that is. Wire that constant to config before
   # re-declaring anything here.
 
-model_limits:                   # D4 — defaults shown
-  claude: ~/.claude/model_context_limits.md
-  codex:  ~/.codex/model_context_limits.md
-  antigravity: ~/.gemini/model_context_limits.md
 
 engineering:
   # P12 second pilot (2026-10-08): itv runs on the graph runner, same as DuetFlow.
@@ -64,10 +57,6 @@ telegram:
   chat_id: <captured by init>
   # token lives in .env as TELEGRAM_BOT_TOKEN — never here, never committed
 
-thresholds:
-  five_h_pause_pct: 92
-  concurrency_cap: 3
-  switch_threshold_pct: 70  # Usage % at which to switch to a fallback backend; C3/G6b
   # context ceilings come from model_limits, not from here
 
 risky_set:
