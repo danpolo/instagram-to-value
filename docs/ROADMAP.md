@@ -80,6 +80,9 @@ plan's text, verbatim. Only `01` and `04` are released (the P12 second pilot, Da
 
 ```yaml
 id: 02-acquisition-gate
+task_class: feature
+risk: high
+complexity: 3
 mode: autonomous
 hold: true
 deps: [01-runtime-evidence]
@@ -94,6 +97,9 @@ notes: >
 
 ```yaml
 id: 03-selected-intake
+task_class: feature
+risk: low
+complexity: 3
 mode: autonomous
 hold: true
 deps: [02-acquisition-gate]
@@ -110,6 +116,9 @@ notes: >
 
 ```yaml
 id: 05-setup-evaluation
+task_class: feature
+risk: low
+complexity: 4
 mode: autonomous
 hold: true
 deps: [03-selected-intake, 04-quota-adapter]
@@ -122,6 +131,9 @@ notes: >
 
 ```yaml
 id: 06-safe-experiments
+task_class: feature
+risk: low
+complexity: 4
 mode: autonomous
 hold: true
 deps: [05-setup-evaluation]
@@ -134,6 +146,9 @@ notes: >
 
 ```yaml
 id: 07-approval-ledger
+task_class: feature
+risk: low
+complexity: 3
 mode: autonomous
 hold: true
 deps: [06-safe-experiments]
@@ -146,6 +161,9 @@ notes: >
 
 ```yaml
 id: 08-agent-executor
+task_class: feature
+risk: low
+complexity: 4
 mode: autonomous
 hold: true
 deps: [07-approval-ledger]
@@ -158,6 +176,9 @@ notes: >
 
 ```yaml
 id: 09-operator-gates
+task_class: manual_prep
+risk: low
+complexity: 1
 mode: needs-dan
 hold: true
 deps: [08-agent-executor]
@@ -170,6 +191,9 @@ notes: >
 
 ```yaml
 id: 10-first-value
+task_class: feature
+risk: high
+complexity: 4
 mode: autonomous
 hold: true
 deps: [09-operator-gates]
@@ -184,6 +208,9 @@ notes: >
 
 ```yaml
 id: 11-profile-tooling
+task_class: feature
+risk: low
+complexity: 2
 mode: autonomous
 hold: true
 deps: [10-first-value]
@@ -196,6 +223,9 @@ notes: >
 
 ```yaml
 id: 12-profile-rollout
+task_class: manual_prep
+risk: low
+complexity: 1
 mode: needs-dan
 hold: true
 deps: [11-profile-tooling]
@@ -208,6 +238,9 @@ notes: >
 
 ```yaml
 id: 13-watchlist-ingestion
+task_class: feature
+risk: low
+complexity: 3
 mode: autonomous
 hold: true
 deps: [10-first-value]
@@ -220,6 +253,9 @@ notes: >
 
 ```yaml
 id: 14-screening-capacity
+task_class: feature
+risk: low
+complexity: 3
 mode: autonomous
 hold: true
 deps: [13-watchlist-ingestion, 12-profile-rollout]
@@ -232,6 +268,9 @@ notes: >
 
 ```yaml
 id: 15-digest-retention
+task_class: feature
+risk: low
+complexity: 3
 mode: autonomous
 hold: true
 deps: [13-watchlist-ingestion]
@@ -244,6 +283,9 @@ notes: >
 
 ```yaml
 id: 16-recovery-release
+task_class: feature
+risk: low
+complexity: 3
 mode: autonomous
 hold: true
 deps: [14-screening-capacity, 15-digest-retention]
