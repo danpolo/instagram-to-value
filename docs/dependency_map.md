@@ -2,7 +2,7 @@
 
 **Auto-generated from `docs/ROADMAP.md` by `scripts/gen_dependency_map.py` — do not hand-edit.** Edit `docs/ROADMAP.md` and regenerate.
 
-In-progress (from `.orchestrator/state.json`): 04-quota-adapter-followups
+In-progress highlight: _none — orchestrator idle (`.orchestrator/state.json` present, `in_flight` empty)._
 
 _Completed tasks are graduated out of `docs/ROADMAP.md` into `docs/PROJECT.md` (RAG product) / `docs/AUTONOMOUS_SYSTEM.md` (orchestrator); registry of record: `.orchestrator/completed_tasks.json` (4 graduated)._
 
