@@ -113,6 +113,25 @@ mode: autonomous
 deps: [02-acquisition-gate]
 serves: [G2, G5]
 contribution: {G2: direct, G5: enabling}
+scope:
+  - scripts/**
+  - tests/**
+  - docs/**
+  - itv/**
+  - systemd/**
+  - conftest.py
+  - requirements.txt
+  - .env.example
+  - .gitignore
+  - README.md
+  - CONTEXT.md
+verifications:
+  - id: PILOT-PIN
+    kind: dan
+    check: "Pilot check, removed after the pilot: the temporary agy pin was switched off and its off amendment is in the pilot manifest, before 05 can launch"
+    steps:
+      - Read the pin's off amendment in .orchestrator/pilot-manifest.json
+      - Confirm only after the pin is off (docs/P13_PILOT_PROTOCOL.md in Maestro)
 title: "Telegram-selected URL intake, normalization, durable state and per-Reel response"
 notes: >
   docs/PLAN.md §3 phase 03. Done when: A Reel URL enters acquisition exactly once;
@@ -122,6 +141,9 @@ notes: >
   the shared bot in Maestro's own configuration (name not published). This project's bot is
   TELEGRAM_BOT_TOKEN in this repo's .env (name not published), which no Maestro process polls,
   so this phase's intake owns that token's polling with no conflict.
+  Scope (Dan, 2026-11-03): declared so tests/** honestly compiles a reviewer. The scope gate
+  blocks changes outside it, so it spans the whole task and leaves out only the project's
+  workflow config and unrelated directories.
 ```
 
 ```yaml
