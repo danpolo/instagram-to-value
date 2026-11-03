@@ -1,12 +1,62 @@
+# Instagram to Value — Current implementation handoff
+
+**Status:** Product contract `docs/GOALS.md` Format 2, revision 1 approved by Dan on 2026-11-02. Design decisions closed on 2026-11-03. Implementation and server-side evidence collection have **not** been performed by this grilling session.
+
+**Read first:** `docs/GOALS.md` (immutable approved product contract), `CONTEXT.md`, the four ADRs in `docs/adr/`, `PROJECT-BRIEF.md`, then this plan, and `AGENT-DATA-REQUEST.md` when collecting evidence.
+
+## Current execution order and hard gates
+
+1. **Evidence before guesswork:** Complete `01-runtime-evidence`, returning `server-report.local.md` for DATA-001/002. Inspect the actual QuotaPulse selection interface, agent runners, project roots, server isolation, Telegram adapter and privileges without copying secrets.
+2. **Acquisition is a hard stop:** Run DATA-003 / `02-acquisition-gate` on a reproducible varied corpus. The selected free credentialless chain must retrieve **100% of the representative corpus** with sufficient Reel/creator information. A failing case blocks adoption of that chain. No Instagram account, session, cookies, paid fallback, or lowered gate.
+3. **Prove selected-Reel value before expanding:** Build phases `03`–`10` in their dependency order and demonstrate one real manually submitted Reel progressing from acquisition through grounded evaluation and bounded Telegram approval to a verified beneficial integration. The existing GitHub `main` implementation is a prior attempt, not a mandatory architectural foundation.
+4. **Only then extend creator coverage:** Phases `11`–`16` complete project-owned profiles, user-confirmed rollout, watchlist ingestion, screening, digest, and recovery. All watches remain budgeted behind manually submitted Reels.
+5. **Scope and evidence rules:** Manual Reels always research credible alternatives; watched-creator Reels search alternatives selectively. Multimodal understanding is adaptive. Partial automation qualifies when substantial value is automated despite remaining manual steps. Manual-only advice and currently infeasible ideas are closed, not turned into user actions or future-monitoring backlogs. A new service/repository can be proposed if justified; creation still requires a scoped plan and explicit approval.
+
+## Contract-to-phase traceability
+
+The phase IDs in this table **reference the original 01–16 phase definitions preserved below**; this is a traceability index, not a second set of phase definitions. Each phase's original `Depends on` and `Done when` fields remain authoritative. Turn its named AC/OP criteria into runnable evidence; don't claim completeness just because implementation code exists.
+
+| Existing phase | Serves | Criteria / checks to advance | Contribution |
+|---|---|---|---|
+| `01-runtime-evidence` | G1, G3, G4, G6 | AC-1, AC-11, AC-13, AC-15 | enabling |
+| `02-acquisition-gate` | G1 | AC-1, OP-1 | direct |
+| `03-selected-intake` | G2; G5 | AC-2, AC-9, AC-17 | G2: direct; G5: enabling |
+| `04-quota-adapter` | G6 | AC-11 | direct |
+| `05-setup-evaluation` | G2, G3 | AC-2, AC-3, AC-4, AC-15, OP-3 | direct |
+| `06-safe-experiments` | G3, G4 | AC-13, AC-5 | G3: direct; G4: enabling |
+| `07-approval-ledger` | G4 | AC-5, AC-6 | direct |
+| `08-agent-executor` | G4 | AC-6, AC-7, AC-9 | direct |
+| `09-operator-gates` | G1, G3, G4 | OP-1, OP-2, OP-3, AC-5 | operator sign-off and authorization |
+| `10-first-value` | G2, G3, G4 | AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, OP-2, OP-3 | direct |
+| `11-profile-tooling` | G3 | AC-14, AC-15 | direct |
+| `12-profile-rollout` | G3 | AC-14, AC-15 | operator selection; agent execution |
+| `13-watchlist-ingestion` | G5 | AC-8, AC-9 | direct |
+| `14-screening-capacity` | G5, G6 | AC-10, AC-11, AC-16 | direct |
+| `15-digest-retention` | G2, G5 | AC-17, AC-12 | direct |
+| `16-recovery-release` | G2, G4, G5, G6 | AC-9, AC-11, AC-12, AC-13 | direct |
+
+## Ownership and acceptance checkpoints
+
+- **Agent-owned:** `01`–`08`, `10`–`11`, `13`–`16`. The agent gathers evidence, authors code/tests, performs isolated experiments, runs delegated changes within approved scope, verifies results, prepares risk/rollback proposals and resumes failures safely.
+- **Operator-owned:** `09-operator-gates` and `12-profile-rollout` **only**. Phase 09 is an umbrella for user-held credentials/permissions, Telegram evaluation/integration approvals and Dan's GOALS OP-1/OP-2/OP-3 sign-offs. The OP-1 acquisition-corpus sign-off occurs when phase 02 produces evidence (not after all phase 09's later approval work); OP-2 and OP-3 occur at the relevant first-value/acceptance gates. Phase 12 is Dan's decision about which projects to onboard; actual profile edits remain agent work.
+- **Never infer operator approval:** No persistent live change, new repository/service, shared CLI/skill install, or live configuration change without Telegram approval of the bounded integration plan. Privileged experiments require their own separate approval. A material plan deviation requires renewed approval. No paid operations without explicit authorization.
+- **Blocked evidence remains blocked:** DATA-001/002/003 have no validated runtime reports in this handoff. The approved GOALS contract's actual QuotaPulse/runtime baseline is therefore still open; do not invent it. A failed acquisition test returns evidence and a blocked branch to the grill, not a workaround.
+
+---
+
+## Preserved implementation plan (earlier phase definitions)
+
 # Instagram to Value — Implementation Plan (agent-facing)
+
 
 **Read first, in this order:** `CONTEXT.md`, then `docs/adr/`, then this plan. ADRs govern intent where they disagree with this plan. `PROJECT-BRIEF.md` records the product outcome and immutable constraints. Do not inherit the old GitHub implementation as architecture; inspect it only if the current agent has a concrete reason to reuse independently validated components.
 
-**This repository already contains the prior attempt** (`scripts/`, 374 passing tests). §6 maps it onto the phases below — read it before writing a new module.
 
 **Delivery strategy:** Prove one real Telegram-selected Reel end to end before building automated creator discovery. Tool selections, storage design, exact profile headings, retention TTLs, and validation mechanics are agent decisions unless they violate an invariant or reveal a consequential unresolved trade-off.
 
+
 ## 1. Invariants — do not break these
+
 
 | # | Invariant | Enforced where |
 |---|---|---|
@@ -23,19 +73,23 @@
 | I11 | Keep only the retention tier justified by outcome. Raw videos expire by default, while decisions, test evidence, approvals, and applied changes stay recoverable as appropriate. Do not retain secrets. | Artifact lifecycle |
 | I12 | For measurable improvements, record the baseline, test procedure, and result before proposing integration; for non-measurable benefits, preserve explicit qualitative justification. | Evaluation evidence |
 
+
 ## 2. Module map
+
 
 - **Acquisition adapter:** Discover and retrieve eligible Reel/profile media and metadata. Never handle Instagram credentials.
 - **Telegram intake / notification:** Accept selected URLs; deliver replies, digests and scoped approvals. Never bypass approval gates.
 - **Reel state / artifact store:** Preserve identifiers, outcomes, evidence, retries and outcome-tier retention. Never turn storage into an indefinite raw-video archive.
 - **Setup inventory:** Refresh low-cost inventory at each processing batch, read project-owned profiles and inspect relevant live state read-only. Never duplicate project-owned maintenance.
 - **Quota planner:** Consume, not reproduce, QuotaPulse selection logic; account for CPU/RAM/time and protected agent quota.
-- **Screening and evaluation:** Use cheaper relevance screening for watched Reels, then test promising ideas against the actual setup. Never classify uncertain cases as confidently irrelevant.
+- **Screening and evaluation:** Use cheaper relevance screening for watched Reels, then test promising ideas against the actual setup. Relevance requires a concrete agent-executable idea (including a one-time prompt) or feasible conversion of a manual procedure to a script, skill, or automated workflow. Manual-only self-improvement advice with no useful automation path is irrelevant and must not generate user-action tasks or positive creator-score credit; manually selected Reels still receive an evidence-backed no-change response. Preserve the separate privileged-evaluation and persistent-integration approval gates. Never classify uncertain cases as confidently irrelevant.
 - **Experiment sandbox:** Execute untrusted tools in disposable isolation with an explicit privilege request when isolation is insufficient.
 - **Approval ledger / executor:** Scope plan permissions, dispatch approved changes to target agents, verify outcomes and roll back failures.
 - **Watchlist worker:** Backfill once, check daily, deduplicate, score, retain, queue or evict as capacity requires.
 
+
 ## 3. Build phases
+
 
 | id | Phase | Depends on | Done when | Who |
 |---|---|---|---|---|
@@ -56,9 +110,12 @@
 | `15-digest-retention` | Daily watched-creator digest, per-proposal action controls, and outcome-tier media retention | `07-approval-ledger`, `13-watchlist-ingestion` | Manual results remain individual; watch findings appear in a digest, each action has an independent approval scope; retention/cleanup tests preserve required evidence (I5/I11) | agent |
 | `16-recovery-release` | Metrics, interrupted-run replay, security regression and operational checks | `11-profile-tooling`, `14-screening-capacity`, `15-digest-retention` | Forced restart, storage cleanup, failing acquisition, rejected approval, expired approval, quota depletion, and tool-install failure tests pass with no hidden mutation, duplicate actions, or quota overspend | agent |
 
+
 **Order and gates:** Work on `03`–`08` may proceed in parallel where dependencies permit. `02` is a hard stop for acquisition design; do not silently weaken its acceptance criterion. Phase `10` is the initial value milestone; automatic watching begins only afterward. The two operator phases are *only* the previously agreed human-only actions, not additional manual coding.
 
+
 ## 4. Out of scope
+
 
 - Reusing the old GitHub implementation by default or preserving its architecture.
 - Any Instagram account, cookie, logged-in browser workflow, Saved-folder automation, or paid required scraping service.
@@ -68,31 +125,27 @@
 - Independent LLM agents repeatedly rewriting every project profile.
 - Full watchlist automation before a proven manual-Reel value-producing flow.
 
+
 ## 5. Evidence blockers and acceptance boundaries
+
 
 Read `AGENT-DATA-REQUEST.md` before implementing adapters that need private local evidence. DATA-001 and DATA-002 constrain the QuotaPulse/agent/runtime integrations. DATA-003 is a **non-negotiable credentialless acquisition gate**. When a request cannot be satisfied, report exact request ID, attempts and failure; continue only independent phases. The only reason to reopen the grill is a consequential trade-off or a failure of a previously agreed hard gate, not ordinary engineering choices.
 
-## 6. Current repo state (aligned 2026-10-08)
 
-The new build lives in this repository, alongside the prior attempt; nothing old is deleted up front. The prior attempt's plan is archived at `docs/archive/2026-08-25-PLAN-prior-attempt.md` (old docstrings that cite "PLAN.md sec N" mean that file). This section is an inventory, not architecture: the ADRs and §1–§5 govern, and an old module is reused only when a phase has a concrete reason and the module satisfies every invariant it touches.
+## Agreed scope clarification (2026-11-02)
+During relevance evaluation, consider one-time executable agent prompts and feasible adaptations of manual techniques into scripts, skills, or automated workflows. Purely manual advice without useful automation is not an implementation action; it receives an explicit no-change reply when selected manually, and no action when sourced from a watchlist. Such cases do not add positive creator-score evidence. All existing privilege and persistent-change approval boundaries remain in force.
 
-**Live services:** do not start `itv-bot` / `itv-worker`; they run the cookie-based pipeline.
 
-**Test gate:** `pytest -q` from the repo root collects the old suite under `scripts/test_*.py` (374 passed, 2.4 s, no network). New modules add their tests under `tests/`. The old suite stays green until a phase deliberately retires the module it covers, in the same change.
+Design clarification: Partial automation is eligible when its benefit is meaningful, even if recurring manual work remains.
 
-| Prior-attempt module | What it does today | Phase it bears on | Status under the new design |
-|---|---|---|---|
-| `scripts/fetch.py`, `scripts/discover_account.py`, `scripts/scan_carousel.py` | yt-dlp / gallery-dl fetch and account backfill **using `~/.config/instagram/cookies.txt`** | `02`, `13` | **Violates I1 / ADR 0003. Must not be reused or called.** Retire when `02` lands a credentialless chain. |
-| `scripts/quota_router.py` | Reads the QuotaPulse bridge (`~/projects/QuotaPulse/bridge/bridge.py`, `GET /usage`) and picks the quota with the largest weekly `pace_delta` | `01` (DATA-001), `04` | Evidence for DATA-001, not proof: `04` must confirm the sign/semantics against QuotaPulse's own source (I8) |
-| `scripts/agents_lib.py` | Headless claude / codex / agy invocation with JSON-shaped output | `01` (DATA-002), `05`, `08` | Reuse candidate for agent invocation; ADR 0004 still requires routing to the target project's own agent |
-| `scripts/telegram_bot.py`, `scripts/telegram_notify.py` | Allowlisted Telegram intake, `/pending`, per-action Approve/Skip buttons | `03`, `07`, `15` | Reuse candidate. Approve/Skip lacks ADR 0001's Approve-with-notes and bounded-plan unit. Lesson in `tasks/lessons.md`: free-text replies must be keyed by `message_id` |
-| `scripts/worker.py`, `scripts/jobs_lib.py` | File-queue job runner (`jobs/{queued,running,done,failed}`) | `03` (I9) | Reuse candidate for durable state; currently wired to the cookie fetch |
-| `scripts/extract.py`, `asr_*.py`, `ocr_*.py`, `reconcile.py` | ASR / OCR extraction from downloaded media | `02` (artifact contract), `05` | Reuse candidate downstream of acquisition; CPU-only machine, no GPU |
-| `scripts/interpret.py`, `resolve_tools.py`, `enrich.py`, `explain.py`, `staging_lib.py` | Turns extracted content into staged proposals | `05` | Not setup-aware (no project profiles or inventory); reference only |
-| `scripts/benchmark.py`, `benchmarks_lib.py` | draft → run → judge benchmark gate in a throwaway dir, quota-routed | `05`, `06` (I12) | Partial I12 evidence. A throwaway dir is **not** I4 isolation |
-| `scripts/install_artifact.py`, `scripts/actions/` | Applies approved actions with path-allowlist checks | `08` | Conflicts with ADR 0004 (ITV writes directly) — reference only |
-| `scripts/scrape_lab_artifacts.py`, `artifacts/`, `pages/` | Unrelated lab-scraper catalog | — | Out of scope |
 
-**Not yet present anywhere:** credentialless acquisition (`02`), a representative corpus, setup inventory and `PROJECT-PROFILE.md` reader (`05`, `11`), disposable isolation (`06`), the bounded integration-plan ledger (`07`), and the delegated executor (`08`).
+Reel interpretation decision (2026-11-02): Use adaptive multimodal interpretation. Extract economical speech/caption evidence first, but inspect visual demonstrations or frames whenever text may omit actionable code, configuration, screens or diagrams, or when completeness cannot be established. Record relevant evidence and gaps. Avoid automatically running costly full video analysis for every watched Reel; manually selected Reels still require a grounded resolution. Implementation agent chooses signal extraction mechanics subject to credentialless acquisition and resource limits.
 
-**Live-data paths an implementer must never write:** `jobs/`, `staging/`, `media/`, `out/`, `logs/`, `config/`, `state/`, `extracted/`.
+
+Alternative-comparison decision (2026-11-02): For every manually submitted Reel with a concrete technical idea, evaluate relevant competing approaches rather than only the named solution. Present grounded comparison and recommend the best fit for the user's actual setup, including an alternative if superior. Record when no viable alternatives are found. For watched-creator Reels, search alternatives selectively when the featured option is unsuitable or there is evidence of materially better options; preserve cheap screening and quota budgets. Searching alone neither authorizes paid services nor persistent integration.
+
+
+Design: Close ideas that cannot be implemented now. No periodic follow-up or dependency monitoring. A user-selected Reel gets a reasoned disposition; creator-watchlist findings may be discarded with no action.
+
+
+New-project integration scope (2026-11-03): When a Reel-derived improvement warrants an independent utility, service, script or repository rather than modification of an existing project, the proposal may specify creation of a new project. The bounded plan must justify the independent boundary, identify resources, risks, verification and rollback, and receive the same explicit Telegram approval as every other persistent integration. Dispatch setup and execution to an appropriately scoped agent. Have the new project's own agent establish and maintain the generic PROJECT-PROFILE.md contract. Do not create unrelated stand-alone products or bypass approvals.
