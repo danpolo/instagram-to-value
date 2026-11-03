@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Pluggable agent backend for Phase 4's interpret stage (design spec
 Component 1). Both backends are headless CLIs already installed and verified
-on this machine (claude 2.1.251, codex-cli 0.151.0). The shared contract is
+on this machine. The shared contract is
 "return JSON matching this schema, validated Python-side for both" -- codex's
---output-schema is a second belt, not a replacement for that validation
-(design spec: "Codex can be forced to a JSON shape; Claude can only be
-asked").
+--output-schema is a second belt, not a replacement for that validation.
+Claude also exposes --json-schema; this adapter currently supplies a native
+schema only to Codex and validates responses Python-side for both.
 
 Usage (as a library):
     from agents_lib import run_agent, extract_json, get_backend
@@ -77,9 +77,10 @@ def build_cmd(backend, prompt, *, schema_path=None, allow_search=False, model=No
     unit-testable without executing anything. `prompt` isn't embedded in the
     argv for claude/codex (both read it from stdin) -- avoids ARG_MAX and
     shell-quoting the multi-KB prompts this stage sends. agy takes it as the
-    last argument. `workdir` lets the agent write files there and nowhere else
-    (the benchmark gate's throwaway task directories); without it every
-    backend stays read-only."""
+    last argument. `workdir` selects the subprocess working directory.
+    Without a workdir, Claude uses restricted mode and
+    Codex uses read-only sandboxing. The agy route uses configured permissions;
+    cwd alone is not a write boundary."""
     if backend == "claude":
         cmd = ["claude", "-p", "--output-format", "json", "--restricted"]
         if allow_search:
@@ -106,13 +107,14 @@ def build_cmd(backend, prompt, *, schema_path=None, allow_search=False, model=No
         # -p takes the prompt as its value, so the two must stay adjacent.
         return cmd + ["-p", prompt]
     if backend == "codex":
-        cmd = ["codex", "exec", "--sandbox", "workspace-write" if workdir else "read-only", "--skip-git-repo-check"]
+        cmd = ["codex"]
+        if allow_search:
+            cmd += ["--search"]
+        cmd += ["exec", "--sandbox", "workspace-write" if workdir else "read-only", "--skip-git-repo-check"]
         if workdir:
             cmd += ["-C", str(workdir)]
         if effort:
             cmd += ["-c", f"model_reasoning_effort={effort}"]
-        if allow_search:
-            cmd += ["--search"]
         if schema_path:
             cmd += ["--output-schema", str(schema_path)]
         if output_path:
@@ -169,6 +171,8 @@ def parse_output(backend, stdout):
         if envelope.get("status") != "SUCCESS":
             return envelope.get("response") or "", f"agy status {envelope.get('status')}"
         return envelope.get("response") or "", None
+    if envelope.get("is_error") or str(envelope.get("subtype", "")).startswith("error_"):
+        return envelope.get("result") or "", f"claude result {envelope.get('subtype', 'error')}"
     return envelope.get("result", stdout), None
 
 

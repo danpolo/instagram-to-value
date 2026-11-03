@@ -85,8 +85,8 @@ def test_build_cmd_codex_default():
 def test_build_cmd_codex_with_search_schema_output():
     cmd = agents_lib.build_cmd("codex", "p", allow_search=True,
                                  schema_path=Path("/tmp/s.json"), output_path=Path("/tmp/o.txt"))
-    assert cmd == ["codex", "exec", "--sandbox", "read-only", "--skip-git-repo-check",
-                    "--search", "--output-schema", "/tmp/s.json", "-o", "/tmp/o.txt"]
+    assert cmd == ["codex", "--search", "exec", "--sandbox", "read-only", "--skip-git-repo-check",
+                    "--output-schema", "/tmp/s.json", "-o", "/tmp/o.txt"]
 
 
 def test_build_cmd_unknown_backend_raises():
