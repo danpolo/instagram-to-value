@@ -43,6 +43,9 @@ engineering:
   # P12 second pilot (2026-10-08): itv runs on the graph runner, same as DuetFlow.
   runner: graph
 
+pilot:                          # P13 qualification pilot; the manifest is gitignored on purpose
+  manifest: .orchestrator/pilot-manifest.json
+
 gate:                           # D8 — eval absent => test-only, journaled unevaluated
   chain: [test]
   primary_metric: null

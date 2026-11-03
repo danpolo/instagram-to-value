@@ -17,7 +17,7 @@ schema_version: 1
 #                     designer and reviewer on every task.
 # The objective selects which conditional stages below switch on; it never removes a
 # quality gate, because gates are a floor and this is a dial.
-objective: paid_efficiency
+objective: pace
 
 # ── templates ────────────────────────────────────────────────────────────────────────
 #

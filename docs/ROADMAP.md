@@ -74,8 +74,9 @@ Each entry has an `id` and a `kind`:
 ## Tasks — from `docs/PLAN.md` §3 (grill of 2026-10-08)
 
 Ids are the plan's phase ids, so PLAN.md and this file trace both ways. "Done when" is the
-plan's text, verbatim. Only `01` and `04` are released (the P12 second pilot, Dan,
-2026-10-08); every other phase is `hold: true` until Dan releases it, and gets its exact
+plan's text, verbatim. `01` and `04` were released for the P12 second pilot (Dan,
+2026-10-08). Dan released `02`, `03`, `05`, `06`, `07` and `08` for the P13 pilot on
+2026-11-03. Every other phase is `hold: true` until Dan releases it, and gets its exact
 `scope` and verifications at release. `09` and `12` are the plan's operator phases.
 
 ```yaml
@@ -84,8 +85,16 @@ task_class: feature
 risk: high
 complexity: 3
 mode: autonomous
-hold: true
 deps: [01-runtime-evidence]
+serves: [G1]
+contribution: direct
+verifications:
+  - id: OP-1
+    kind: dan
+    check: "Every DATA-003 corpus item and required artifact was acquired with no account, cookie or payment"
+    steps:
+      - Read DATA-003 and the per-item results from this server
+      - Reject the task if any item or required artifact failed (docs/GOALS.md OP-1)
 title: "Acquisition gate: compare credentialless tools and validate a varied public Reel corpus (DATA-003)"
 notes: >
   docs/PLAN.md §3 phase 02. Done when: DATA-003 lists each test Reel, candidate chain,
@@ -101,17 +110,18 @@ task_class: feature
 risk: low
 complexity: 3
 mode: autonomous
-hold: true
 deps: [02-acquisition-gate]
+serves: [G2, G5]
+contribution: {G2: direct, G5: enabling}
 title: "Telegram-selected URL intake, normalization, durable state and per-Reel response"
 notes: >
   docs/PLAN.md §3 phase 03. Done when: A Reel URL enters acquisition exactly once;
   replay/restart does not duplicate processing; explicit failure is recoverable (I3/I9).
   Reuse candidates: scripts/telegram_bot.py, scripts/jobs_lib.py (PLAN §6; risky_set).
-  Shared bot token: since 2026-10-08 the maestro controller polls the ITV bot token
-  (TELEGRAM_BOT_TOKEN in .env, Dan's decision). Two pollers on one token conflict, so
-  before this phase's intake polls Telegram, decide with Dan how the bot is shared (one
-  poller that routes, or a separate maestro bot).
+  Telegram (Dan, 2026-11-03: a separate Maestro bot): Maestro polls and sends only through
+  the shared bot in Maestro's own configuration (name not published). This project's bot is
+  TELEGRAM_BOT_TOKEN in this repo's .env (name not published), which no Maestro process polls,
+  so this phase's intake owns that token's polling with no conflict.
 ```
 
 ```yaml
@@ -120,8 +130,9 @@ task_class: feature
 risk: low
 complexity: 4
 mode: autonomous
-hold: true
 deps: [03-selected-intake, 04-quota-adapter]
+serves: [G2, G3]
+contribution: direct
 title: "Profile reader, fresh setup inventory, claim extraction and evaluation outcomes"
 notes: >
   docs/PLAN.md §3 phase 05. Done when: On a real Reel, produce traceable extracted
@@ -135,8 +146,9 @@ task_class: feature
 risk: low
 complexity: 4
 mode: autonomous
-hold: true
 deps: [05-setup-evaluation]
+serves: [G3, G4]
+contribution: {G3: direct, G4: enabling}
 title: "Disposable untrusted-code execution and the privilege-request gate"
 notes: >
   docs/PLAN.md §3 phase 06. Done when: Tests demonstrate no access to live
@@ -150,8 +162,9 @@ task_class: feature
 risk: low
 complexity: 3
 mode: autonomous
-hold: true
 deps: [06-safe-experiments]
+serves: [G4]
+contribution: direct
 title: "Approval ledger: privileged-test and bounded integration-plan approvals"
 notes: >
   docs/PLAN.md §3 phase 07. Done when: Approve/Decline/Approve-with-notes,
@@ -165,8 +178,9 @@ task_class: feature
 risk: low
 complexity: 4
 mode: autonomous
-hold: true
 deps: [07-approval-ledger]
+serves: [G4]
+contribution: direct
 title: "Route approved plans to project and global agents; verify and recover"
 notes: >
   docs/PLAN.md §3 phase 08. Done when: A scoped plan is executed once with verification
@@ -182,6 +196,8 @@ complexity: 1
 mode: needs-dan
 hold: true
 deps: [08-agent-executor]
+serves: [G1, G3, G4]
+contribution: direct
 title: "Operator gates: provision bot access, answer privileged-test requests, approve real plans"
 notes: >
   docs/PLAN.md §3 phase 09 (operator). Done when: Bot works with operator-provisioned
