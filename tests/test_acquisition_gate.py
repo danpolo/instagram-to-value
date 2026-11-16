@@ -5,10 +5,13 @@ no Instagram, no acquisition tool runs. They pin the gate's rules, so a chain th
 artifact on one Reel, or that reaches for an account, cookie or paid method, cannot pass.
     python3 -m pytest tests/test_acquisition_gate.py -v"""
 import copy
+import json
+from pathlib import Path
 
 import pytest
 
-from itv.acquisition_gate import REQUIRED_ARTIFACTS, credential_use, evaluate_corpus
+from itv.acquisition_gate import (REQUIRED_ARTIFACTS, CorpusError, credential_use, evaluate_corpus,
+                                  load_corpus)
 
 CORPUS = [{"id": "r1", "url": "https://www.instagram.com/reel/AAAAAAAAAAA/"},
           {"id": "r2", "url": "https://www.instagram.com/reel/BBBBBBBBBBB/"},
@@ -192,3 +195,87 @@ def test_gate_does_not_mutate_its_inputs():
     before = copy.deepcopy(results)
     _gate(results)
     assert results == before
+
+
+# --- corpus loader: the file Dan supplies --------------------------------------------------
+
+def _corpus_file(tmp_path, reels):
+    path = tmp_path / "corpus.json"
+    path.write_text(json.dumps({"reels": reels}))
+    return path
+
+
+def _reel(url="https://www.instagram.com/reel/AAAAAAAAAAA/", note="a_creator, 2 weeks, spoken, en"):
+    return {"url": url, "note": note}
+
+
+def test_loader_returns_canonical_entries_in_file_order(tmp_path):
+    corpus = load_corpus(_corpus_file(tmp_path, [
+        _reel("https://www.instagram.com/reel/AAAAAAAAAAA/?igsi=tracking"),
+        _reel("https://instagram.com/some.user/reel/BBBBBBBBBBB"),
+        _reel("https://www.instagram.com/reels/CCCCCCCCCCC/", note="  padded  ")]))
+    assert [(e["id"], e["url"]) for e in corpus] == [
+        ("AAAAAAAAAAA", "https://www.instagram.com/reel/AAAAAAAAAAA/"),
+        ("BBBBBBBBBBB", "https://www.instagram.com/reel/BBBBBBBBBBB/"),
+        ("CCCCCCCCCCC", "https://www.instagram.com/reel/CCCCCCCCCCC/")]
+    assert corpus[2]["note"] == "padded"
+
+
+def test_loader_refuses_an_empty_corpus(tmp_path):
+    with pytest.raises(CorpusError) as err:
+        load_corpus(_corpus_file(tmp_path, []))
+    assert err.value.problems[0].startswith("corpus is empty")
+
+
+def test_loader_refuses_the_same_reel_under_two_url_forms(tmp_path):
+    with pytest.raises(CorpusError) as err:
+        load_corpus(_corpus_file(tmp_path, [
+            _reel("https://www.instagram.com/reel/AAAAAAAAAAA/"),
+            _reel("https://www.instagram.com/someone/reel/AAAAAAAAAAA/?igsi=x")]))
+    assert err.value.problems == ["reel 2 (AAAAAAAAAAA): duplicates reel 1"]
+
+
+@pytest.mark.parametrize("entry", [
+    _reel("https://www.instagram.com/p/SynCode0052/"),         # a post, not a Reel
+    _reel("https://www.instagram.com/someone/"),               # a profile
+    _reel("https://example.com/reel/AAAAAAAAAAA/"),            # not Instagram
+    _reel("https://www.instagram.com/reel/AAAAAAAAAAA/x/y"),
+    _reel(""), {"note": "no url"}, "https://www.instagram.com/reel/AAAAAAAAAAA/"])
+def test_loader_refuses_entries_that_are_not_public_reel_urls(tmp_path, entry):
+    with pytest.raises(CorpusError) as err:
+        load_corpus(_corpus_file(tmp_path, [entry]))
+    assert "not a public Reel URL" in err.value.problems[0]
+
+
+@pytest.mark.parametrize("note", ["", "   ", None])
+def test_loader_requires_dans_note_for_every_reel(tmp_path, note):
+    with pytest.raises(CorpusError) as err:
+        load_corpus(_corpus_file(tmp_path, [_reel(note=note)]))
+    assert err.value.problems == ["reel 1 (AAAAAAAAAAA): missing note"]
+
+
+def test_loader_reports_every_problem_at_once(tmp_path):
+    with pytest.raises(CorpusError) as err:
+        load_corpus(_corpus_file(tmp_path, [_reel(note=""), _reel(), _reel("nope")]))
+    assert len(err.value.problems) == 3
+
+
+@pytest.mark.parametrize("text", ["{not json", "[]", '{"reels": "x"}', '{"urls": []}'])
+def test_loader_refuses_a_malformed_file(tmp_path, text):
+    path = tmp_path / "corpus.json"
+    path.write_text(text)
+    with pytest.raises(CorpusError):
+        load_corpus(path)
+
+
+def test_loader_refuses_a_missing_file(tmp_path):
+    with pytest.raises(CorpusError):
+        load_corpus(tmp_path / "absent.json")
+
+
+def test_committed_corpus_file_is_filled_in_correctly_or_still_awaiting_dans_urls():
+    committed = Path(__file__).resolve().parent.parent / "docs" / "acquisition-corpus.json"
+    try:
+        load_corpus(committed)
+    except CorpusError as err:
+        assert all(problem.startswith("corpus is empty") for problem in err.problems), err.problems
