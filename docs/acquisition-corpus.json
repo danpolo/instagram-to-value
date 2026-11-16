@@ -1,0 +1,4 @@
+{
+  "about": "DATA-003 acquisition corpus: 8-12 public Reel URLs that Dan supplies, none invented by an agent. One {url, note} per Reel; note is one line: creator, rough age, spoken/captioned/music-text, language. scripts/acquisition_gate.py and itv.acquisition_gate.load_corpus refuse an empty or duplicated corpus.",
+  "reels": []
+}
