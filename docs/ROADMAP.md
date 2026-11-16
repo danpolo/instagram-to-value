@@ -102,6 +102,14 @@ notes: >
   blocked and reported back, without authenticated fallback. ADR 0003. Held: not part of
   the P12 pilot — it makes real requests to Instagram from the server's IP (Dan,
   2026-10-08).
+decisions:
+  - at: '2026-11-16T18:59:13Z'
+    asked_by: implementer/implementer#1
+    question: Who supplies the public Reel URLs for the DATA-003 corpus?
+    answer: Dan supplies the URLs (You list 8-12 public Reel URLs you know are public, with a one-line note
+      each (creator, rough age, spoken/captioned/music-text, language). I put them in a committed corpus
+      file, add a loader that refuses an empty or duplicated corpus, and DATA-003 reports exactly that list.
+      Nothing in the corpus is invented by me.)
 ```
 
 ```yaml

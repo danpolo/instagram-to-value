@@ -8,3 +8,5 @@ Before adopting an acquisition chain, the implementation agent must demonstrate 
 
 
 We deliberately accept the risk of acquisition gaps or delays rather than trading away the no-account/no-cookie boundary for a more convenient scraper.
+
+Dan supplies the DATA-003 corpus: 8–12 Reel URLs he knows are public, each with a one-line note identifying the creator, rough age, whether the content is spoken, captioned or music-text, and language. The implementation agent records exactly these URLs in a committed corpus file and adds a loader that rejects an empty corpus or duplicate URLs. DATA-003 reports results for exactly that list; the implementation agent must not invent corpus entries. This makes the acquisition gate reproducible against public examples supplied by Dan rather than examples selected by the implementation agent to suit the acquisition tools. (Dan, 2026-11-16)
