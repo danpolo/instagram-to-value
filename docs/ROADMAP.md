@@ -110,6 +110,17 @@ decisions:
       each (creator, rough age, spoken/captioned/music-text, language). I put them in a committed corpus
       file, add a loader that refuses an empty or duplicated corpus, and DATA-003 reports exactly that list.
       Nothing in the corpus is invented by me.)
+  - at: '2026-11-16T19:07:08Z'
+    asked_by: implementer/implementer#1
+    question: 'Who runs the live requests to Instagram from this server''s IP: Dan, or the implementer under
+      a permission grant?'
+    answer: 'Dan runs the live gate (I build scripts/acquisition_gate.py: it runs the installed yt-dlp and
+      gallery-dl anonymously (scrubbed environment, no cookie or login option, spaced-out requests), writes
+      per-item results JSON and a markdown table, and exits non-zero unless the committed evaluator passes
+      the whole corpus. DATA-003 gets the corpus, tool comparison, artifact contract and the exact one-line
+      reproduction command, with live results explicitly marked ''pending Dan''s run''. I make no request
+      to Instagram. I cannot run the tools here to check their flags, so the first real run may need a flag
+      fix.)'
 ```
 
 ```yaml
