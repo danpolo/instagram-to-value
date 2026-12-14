@@ -212,7 +212,7 @@ id: ITV-IMPL-4
 title: Block incomplete evidence before shortlisting
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-1, ITV-IMPL-3]
+deps: [ITV-IMPL-3]
 serves: [G2, G6]
 contribution: direct
 criteria: [AC-2, AC-19, AC-20]
@@ -238,7 +238,7 @@ id: ITV-IMPL-5
 title: Wire the dedicated bot to pending and selected intake
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-3, ITV-IMPL-4]
+deps: [ITV-IMPL-4]
 serves: [G2, G5]
 contribution: direct
 criteria: [AC-2, AC-9, AC-17, AC-20]
@@ -344,7 +344,7 @@ id: ITV-IMPL-9
 title: Build the route-neutral offline evaluation slice
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-4, ITV-IMPL-5, ITV-IMPL-6, ITV-IMPL-7]
+deps: [ITV-IMPL-6, ITV-IMPL-7]
 serves: [G2, G3]
 contribution: direct
 criteria: [AC-2, AC-3, AC-15, AC-17, AC-19]
@@ -507,7 +507,7 @@ id: ITV-IMPL-15
 title: Run the local screening and research slice
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-9, ITV-IMPL-11, ITV-IMPL-13, ITV-IMPL-14]
+deps: [ITV-IMPL-13, ITV-IMPL-14]
 serves: [G2, G3, G6]
 contribution: direct
 criteria: [AC-2, AC-3, AC-11, AC-12]
@@ -561,7 +561,7 @@ id: ITV-IMPL-17
 title: Reconcile Gemini batch results, deadlines and fallback
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-11, ITV-IMPL-16]
+deps: [ITV-IMPL-16]
 serves: [G2, G3, G6]
 contribution: direct
 criteria: [AC-3, AC-9, AC-11, AC-12]
@@ -590,7 +590,7 @@ id: ITV-IMPL-18
 title: Connect the selected analysis route to setup-aware evaluation
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-7, ITV-IMPL-9, ITV-IMPL-10, ITV-IMPL-11]
+deps: [ITV-IMPL-9, ITV-IMPL-10, ITV-IMPL-11]
 serves: [G2, G3, G6]
 contribution: direct
 criteria: [AC-2, AC-3, AC-4, AC-11, AC-15]
@@ -618,7 +618,7 @@ id: ITV-IMPL-19
 title: Enforce the Claude Code read-only planner boundary
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-10, ITV-IMPL-11, ITV-IMPL-12]
+deps: [ITV-IMPL-10, ITV-IMPL-12]
 serves: [G2, G3, G6]
 contribution: direct
 criteria: [AC-3, AC-11, AC-13]
@@ -643,7 +643,7 @@ id: ITV-IMPL-20
 title: Enforce the agy read-only planner boundary
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-10, ITV-IMPL-11, ITV-IMPL-12]
+deps: [ITV-IMPL-10, ITV-IMPL-12]
 serves: [G2, G3, G6]
 contribution: direct
 criteria: [AC-3, AC-11, AC-13]
@@ -669,7 +669,7 @@ id: ITV-IMPL-21
 title: Wire shortlist-to-planner and freeze PLAN/REVISE cases
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-10, ITV-IMPL-11, ITV-IMPL-12, ITV-IMPL-18]
+deps: [ITV-IMPL-12, ITV-IMPL-18]
 serves: [G2, G3, G4, G6]
 contribution: direct
 criteria: [AC-3, AC-4, AC-6, AC-11, AC-13]
@@ -698,7 +698,7 @@ id: ITV-IMPL-22
 title: Record independent scoped approvals in the dedicated bot
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-5, ITV-IMPL-10, ITV-IMPL-12, ITV-IMPL-21]
+deps: [ITV-IMPL-21]
 serves: [G4]
 contribution: direct
 criteria: [AC-5, AC-6, AC-9, AC-17]
@@ -726,7 +726,7 @@ id: ITV-IMPL-23
 title: Run and capture scoped disposable trials
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-11, ITV-IMPL-22]
+deps: [ITV-IMPL-22]
 serves: [G4]
 contribution: direct
 criteria: [AC-4, AC-5, AC-13]
@@ -753,7 +753,7 @@ id: ITV-IMPL-24
 title: Dispatch approved project and global changes once
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-10, ITV-IMPL-11, ITV-IMPL-22, ITV-IMPL-23]
+deps: [ITV-IMPL-23]
 serves: [G4, G6]
 contribution: direct
 criteria: [AC-5, AC-6, AC-7, AC-9, AC-11]
@@ -781,7 +781,7 @@ id: ITV-IMPL-25
 title: Verify, roll back and recover an approved integration
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-11, ITV-IMPL-24]
+deps: [ITV-IMPL-24]
 serves: [G4, G6]
 contribution: direct
 criteria: [AC-4, AC-6, AC-7, AC-9, AC-12]
@@ -808,7 +808,7 @@ id: ITV-IMPL-26
 title: Prepare and record account and operator readiness gates
 mode: needs-dan
 hold: true
-deps: [ITV-IMPL-6, ITV-IMPL-7, ITV-IMPL-11, ITV-IMPL-18, ITV-IMPL-21, ITV-IMPL-25]
+deps: [ITV-IMPL-25]
 serves: [G2, G3, G4, G5, G6]
 contribution: direct
 criteria: [AC-19, AC-20, OP-3, OP-4]
@@ -843,7 +843,7 @@ id: ITV-IMPL-27
 title: Trace the first explicitly approved real improvement
 mode: needs-dan
 hold: true
-deps: [ITV-IMPL-8, ITV-IMPL-25, ITV-IMPL-26]
+deps: [ITV-IMPL-8, ITV-IMPL-26]
 serves: [G2, G3, G4]
 contribution: direct
 criteria: [AC-2, AC-4, AC-5, AC-7, OP-2]
@@ -875,7 +875,7 @@ id: ITV-IMPL-28
 title: Roll out project-owned profiles after first value
 mode: needs-dan
 hold: true
-deps: [ITV-IMPL-8, ITV-IMPL-10, ITV-IMPL-27]
+deps: [ITV-IMPL-27]
 serves: [G3]
 contribution: direct
 criteria: [AC-14]
@@ -907,7 +907,7 @@ id: ITV-IMPL-29
 title: Enable routine watch and bounded creator backfill
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-3, ITV-IMPL-5, ITV-IMPL-6, ITV-IMPL-10, ITV-IMPL-27]
+deps: [ITV-IMPL-27]
 serves: [G5, G6]
 contribution: direct
 criteria: [AC-8, AC-9, AC-11, AC-17, AC-20]
@@ -935,7 +935,7 @@ id: ITV-IMPL-30
 title: Apply watch screening, scoring and capacity protection
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-18, ITV-IMPL-28, ITV-IMPL-29]
+deps: [ITV-IMPL-28, ITV-IMPL-29]
 serves: [G5, G6]
 contribution: direct
 criteria: [AC-10, AC-11, AC-16]
@@ -961,7 +961,7 @@ id: ITV-IMPL-31
 title: Deliver deduplicated digests and individual results
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-22, ITV-IMPL-30]
+deps: [ITV-IMPL-30]
 serves: [G2, G5, G6]
 contribution: direct
 criteria: [AC-9, AC-12, AC-17]
@@ -989,7 +989,7 @@ id: ITV-IMPL-32
 title: Retain evidence according to outcome tier
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-25, ITV-IMPL-29, ITV-IMPL-31]
+deps: [ITV-IMPL-31]
 serves: [G4, G5, G6]
 contribution: direct
 criteria: [AC-7, AC-9, AC-12]
@@ -1014,7 +1014,7 @@ id: ITV-IMPL-33
 title: Qualify release recovery across the ITV workflow
 mode: autonomous
 hold: true
-deps: [ITV-IMPL-25, ITV-IMPL-29, ITV-IMPL-30, ITV-IMPL-31, ITV-IMPL-32]
+deps: [ITV-IMPL-32]
 serves: [G2, G3, G4, G5, G6]
 contribution: direct
 criteria: [AC-9, AC-11, AC-12, AC-13, AC-19]
