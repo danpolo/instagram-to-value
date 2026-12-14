@@ -31,14 +31,16 @@ criteria:
 evidence: Export and parse fixtures pass, with zero Drive-write commands. A failed or changing export
   cannot advance its successful receipt. Merge readiness includes the export schema consumed by lane
   2.
-notes: Freeze a small export shape from the local Saved audit. Add failing cases for tab and numbered-entry
-  boundaries, multiline/blank fields, same shortcode URL variants, partial blocks, visible gaps and
-  a same-ID corrected export. Implement a pinned rclone adapter with a configured read-only folder,
-  UTF-8 Doc-to-txt export, a local byte/time bound and temp-to-final staging. Keep stream, document
-  ID, observed version/digest and export-local entry pointers. Join list/read identity and retry
-  if the Doc changes in between. Return typed export and entry records with gap reasons. Preserve
-  valid siblings after a bad block. Surface missing/permission/empty ambiguity without checkpointing
-  a successful version. Use a fake rclone runner and local scratch only.
+notes: >-
+  Freeze a small export shape from the local Saved audit. Add failing cases for tabs and numbered
+  entries, multiline/blank fields, same shortcode URL variants, partial blocks, visible gaps
+  and a same-ID corrected export. Cover explicit no-new-post heartbeats, ambiguous empty exports and
+  read-only root/argument enforcement. Implement a pinned rclone adapter with a configured read-only
+  folder, UTF-8 Doc-to-txt export, a local byte/time bound and temp-to-final staging. Keep stream,
+  document ID, observed version/digest and export-local entry pointers. Join list/read identity and
+  retry if the Doc changes in between. Return typed export and entry records with gap reasons.
+  Preserve valid siblings after a bad block. Surface missing/permission/empty ambiguity without
+  checkpointing a successful version. Use a fake rclone runner and local scratch only.
 verifications:
 - id: ITV-1-focused
   kind: auto
@@ -76,17 +78,19 @@ criteria:
 - AC-20
 evidence: '15/15 expected registry outcomes in both input orders, one six-post Graphify entity with
   the linked counter-claim, zero entities for #2 and zero duplicate work on replay.'
-notes: 'Freeze the exact 15 audit rows and separate expected registry outcomes from PLAN. The raw
-  export fixture keeps text available to the extractor; expected outcomes must stay private to test
+notes: >-
+  Freeze the exact 15 audit rows and separate expected registry outcomes from PLAN. The raw export
+  fixture keeps text available to the extractor; expected outcomes must stay private to test
   assertions. Add failing tests for #2, five-tool lists, repeated TokenEconomizer, all six Graphify
-  links, #28''s critique, owned aliases, blank #22, and reverse order. Implement the SQLite receipt,
+  links, #28's critique, owned aliases, blank #22, and reverse order. Implement the SQLite receipt,
   post/evidence, entity, alias, source-link, claim and event records. Use deterministic extraction
   for identifiable pointers and a structured unresolved handoff for uncertain identities. Exercise
-  correction/replay, provisional identity promotion and attribution-preserving merge via transactions.
-  Record content-scoped receipts, selected-post dispositions and coalesced research intents in the
-  transaction. Bind aliases with disambiguating evidence and leave conflicting candidates separate
-  for review. Expose status seed/event and read methods for later lanes. Include replay/restart of
-  uncommitted transactions with zero duplicate intents.'
+  correction/replay, provisional identity promotion and attribution-preserving merge via
+  transactions. Commit the receipt, valid evidence revisions and coalesced research or disposition
+  intents in one transaction. A correction can reopen analysis for a material change while replay
+  does not. Bind aliases with disambiguating evidence and leave conflicting candidates separate for
+  review. Expose status seed/event and read methods for later lanes. Include replay/restart of
+  uncommitted transactions with zero duplicate intents.
 verifications:
 - id: ITV-2-focused
   kind: auto
@@ -213,15 +217,18 @@ criteria:
 evidence: Offline one-consumer adapter demonstrates one disposition, an explicit evidence gap, zero
   stale/duplicate/privileged-only applies and no network calls. Live bot routing is verified in lane
   8.
-notes: Add failing simulated-update cases for one logical Save/bot selection, 24-hour missing-match
-  gap, unrelated/duplicate/expired callbacks, privileged approval without apply permission, and notes
-  that alter scope. Route through the dedicated consumer, authenticate Dan's chat/user, and bind
-  selection and reply intents to SQLite keys. Explicit YouTube submits use the exact ID through a
-  qualified existing transport when available and surface an evidence gap otherwise. Keep unrelated
-  legacy entry points stable while routing rev 6 Instagram away from legacy acquisition. Implement
-  immutable plan versions and separate scoped approval records. Show source, bounded diff/steps,
-  privileges, checks and restore. Accept Approve, Decline or Approve with notes and reject stale
-  or unauthorized versions. Add durable outbound intents; uncertain sends require reconciliation.
+notes: >-
+  Add failing simulated-update cases for one logical Save/bot selection, 24-hour missing-match gap
+  followed by late evidence, unrelated/duplicate/expired callbacks, privileged approval without apply
+  permission, and notes that alter scope. Route through the dedicated consumer, authenticate Dan's
+  chat/user, and bind selection and reply intents to SQLite keys. Explicit YouTube submits use the
+  exact ID through a qualified existing transport when available and surface an evidence gap
+  otherwise. Keep unrelated legacy entry points stable while routing rev 6 Instagram away from legacy
+  acquisition. Implement immutable plan versions and separate scoped approval records. Show source,
+  bounded diff/steps, privileges, checks and restore. Accept Approve, Decline or Approve with notes
+  and reject stale or unauthorized versions. Add durable outbound intents and a callback registration
+  interface for lane 7 with the same authorization checks. Reconcile uncertain sends before retrying.
+  Late evidence after a gap produces a keyed follow-up.
 verifications:
 - id: ITV-5-focused
   kind: auto
@@ -306,13 +313,16 @@ criteria:
 - AC-17
 evidence: Fake clock, telemetry and Telegram demonstrate the full passive trial and stop/restore
   branches. Report sparse samples as inconclusive and show zero duplicate check-ins.
-notes: Add failing clock, sample, replay and lifecycle cases for a 14-day window, an explicit N-session
-  window, stop threshold, missing baseline, confounders, ignored/duplicate callbacks, Keep and verified
-  Revert. Record predeclared comparator, metrics, coverage and stop conditions. Read QuotaPulse/session
-  metadata on the bounded local path. Keep raw content local and record unknown when data is unavailable.
-  Use existing bot intents and guarded restore functions. Send one check-in at the endpoint. Bind
-  Keep/Revert to the current trial and authenticated response, recording Tried with actual observations
-  and Adopted or Rejected only on supported decisions and verified outcomes.
+notes: >-
+  Add failing clock, sample, replay and lifecycle cases for a 14-day window, an explicit N-session
+  window, stop threshold, missing baseline, confounders, ignored/duplicate callbacks, Keep and
+  verified Revert. Record predeclared comparator, metrics, coverage and stop conditions. Read
+  QuotaPulse/session metadata on the bounded local path. Keep raw content local and record unknown
+  when data is unavailable. Use existing bot intents and guarded restore functions. Export the
+  authenticated trial callback handler through lane 5's registration interface for lane 8. Send one
+  check-in at the endpoint. Bind Keep/Revert to the current trial and authenticated response,
+  recording Tried with actual observations and Adopted or Rejected only on supported decisions and
+  verified outcomes.
 verifications:
 - id: ITV-7-focused
   kind: auto
@@ -353,15 +363,20 @@ criteria:
 evidence: Offline e2e and the signed operator record. The 120-minute cap covers integration and evidence
   preparation. Scheduled observations, approval and trial calendar time are separate from active
   implementation.
-notes: Add a failing offline end-to-end trace test with the frozen real-post fixture, search and
-  text doubles, one selected proposal, recovery replay and a missing/rejected live gate. Wire the
-  documented pilot command to existing lane entry points with a bounded manual run. Verify 15/15
+notes: >-
+  Add a failing offline end-to-end trace test with the frozen real-post fixture, search and text
+  doubles, one selected proposal, recovery replay and a missing/rejected live gate. Wire bounded
+  Saved polling through the registry, profile-backed research and durable delivery. Connect approved
+  apply and the trial callback and check-in through one dedicated Telegram consumer. Document the
+  operator-run command and how to schedule repeat Saved polls and due trial checks. Verify 15/15
   outcomes and provide evidence for account-scoped read-only Saved output, a gap, overlap, separate
-  creator output, zero-spend routing and one dedicated Telegram consumer. Prepare controlled watch
-  smoke before routine enablement; avoid live provider or service actions outside existing authority.
-  Supply an operator evidence form for the real selection, source, exact Telegram approval, applied
-  scope, comparable baseline or observable benefit, passive-trial endpoint, Keep response and verified
-  state. Keep the lane held for live acceptance until OP-2/3/4 evidence and Dan's sign-off exist.
+  creator output, zero-spend routing and one dedicated Telegram consumer. Smoke a controlled Meta
+  watch roster against the shared read-only parser without a routine watch worker. Avoid live
+  provider or service actions outside existing authority. Supply an operator evidence form for the
+  real selection, source, exact Telegram approval, applied scope, comparable baseline or observable
+  benefit, passive-trial endpoint, Keep response and verified state. Merge the reviewed offline
+  implementation so the authorized live pilot can use a pinned main revision. Record operator
+  acceptance separately. Hold lane 9 until OP-2/3/4 evidence and Dan's sign-off exist.
 verifications:
 - id: ITV-8-focused
   kind: auto
@@ -383,6 +398,7 @@ deps:
 - ITV-IMPL-8
 scope:
 - itv/watch.py
+- docs/itv-watch.md
 - tests/test_itv_watch.py
 task_class: feature
 risk: low
@@ -402,14 +418,17 @@ criteria:
 - AC-17
 evidence: Overlap, capacity, quota, retention and publication checks pass, with no duplicate research/digests.
   Report the first real watch cycle and its deferrals when routine operation is enabled.
-notes: Add failing fixtures for overlapping watch/backfill reports, unapproved or probationary creators,
+notes: >-
+  Add failing fixtures for overlapping watch/backfill reports, unapproved or probationary creators,
   failure visibility, capacity-triggered eviction, priority deferral and digest replay. Reuse the
-  read-only parser, shared registry and approved Meta roster. Process stable creator/request keys
-  and show gaps/deferrals. Enforce 20 resolved items before score-based eviction, count realized
-  value and stop at configured resource limits. Use outcome-tier local retention for raw exports
-  while preserving registry provenance and approvals. Render a deterministic digest with independent
-  plan links/approval scopes and stable dedupe keys. Activate routine watch/backfill only after first
-  value and the account's controlled roster smoke.
+  read-only parser, shared registry and approved Meta roster. Process stable creator/request keys and
+  show gaps/deferrals. Enforce 20 resolved items before score-based eviction, count realized value
+  and stop at configured resource limits. Report roster changes for the roster owner's approval and
+  update. Use outcome-tier local retention for raw exports while preserving registry provenance and
+  approvals. Render a deterministic digest with independent plan links/approval scopes and stable
+  dedupe keys. Provide a bounded python -m itv.watch command reusing the pilot's runtime entry
+  points, with an opt-in scheduling procedure in the operator docs. Activate routine watch/backfill
+  only after first value and the account's controlled roster smoke.
 verifications:
 - id: ITV-9-focused
   kind: auto

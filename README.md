@@ -1,5 +1,7 @@
 # Instagram to Value
 
+This README documents the existing pipeline. [PLAN revision 6](docs/PLAN.md) describes the planned Meta.ai and Drive workflow.
+
 A durable Python pipeline that turns a submitted Instagram post into a reviewed knowledge proposal. It separates ingestion, extraction, interpretation, and installation so a failed process can resume from disk and untrusted content never changes a local agent configuration without explicit approval.
 
 ## Why it is interesting

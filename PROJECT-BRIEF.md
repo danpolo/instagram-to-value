@@ -1,5 +1,7 @@
 # Instagram to Value
 
+This brief records the original credentialless acquisition design. [PLAN revision 6](docs/PLAN.md) governs current intake, workflow profiles and qualification.
+
 ## Goal
 
 Build a setup-aware system that turns ideas discovered in Instagram Reels into useful changes to the user's real technical setup. The system should understand the user's current tools, projects, agent workflows, configuration, and relevant baselines; compare Reel-derived ideas against that current state; evaluate or test them when meaningful; and make beneficial integrations as easy and automated as safely possible.

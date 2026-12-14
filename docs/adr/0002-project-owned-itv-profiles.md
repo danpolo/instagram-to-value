@@ -1,5 +1,6 @@
 # Project-owned ITV profiles
 
+**Status** — Deferred for v1. [ADR 0006](0006-pointer-first-workflow-registry.md) selects one global workflow profile. Revisit this design when repo-specific saves warrant it.
 
 Every project maintains its own standardized Instagram to Value profile file, with the format, required contents and validation contract defined by ITV. ITV reads these project-owned profiles for inexpensive setup-aware screening and may inspect live project state read-only for details; it does not centrally generate or maintain project summaries. This separates documentation ownership from Reel evaluation, keeping the context current through each project's existing coding-agent workflow rather than spending ITV's agent quota continuously summarizing repositories.
 

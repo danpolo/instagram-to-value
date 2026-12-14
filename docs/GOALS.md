@@ -448,7 +448,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 - Goals: G2, G3, G4
 - Scenarios: S-1
 - Instructions: Select a real post, inspect the evidence and locally prepared change, approve its exact scope in Telegram, and review the completed passive trial and Keep/Revert record.
-- Expected: One verified beneficial live change with an intact evidence, approval, apply and observation trace.
+- Expected: Dan keeps one verified beneficial live change with an intact evidence, approval, apply and observation trace.
 - Sign-off: Dan
 
 
@@ -465,7 +465,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 
 - Goals: G2, G5, G6
 - Scenarios: S-1, S-4, S-10
-- Instructions: On Dan's account observe repeated Saved runs and Google Doc text export, overlapping posts, one visible gap and read-only scope. Confirm separate first-seen creator output and smoke the controlled watch roster before routine enablement.
+- Instructions: On Dan's account observe repeated Saved runs and Google Doc text export, overlapping posts, one visible gap and read-only scope. Confirm separate first-seen creator output. Use the shared read-only parser to smoke a controlled watch roster before routine enablement.
 - Expected: Real Drive evidence reaches the registry without writes, duplicate work or hidden gaps. General watch/backfill remains held until first value.
 - Sign-off: Dan
 

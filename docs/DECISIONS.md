@@ -7,7 +7,7 @@
 | Saved and creator supply | Meta.ai produces Google Docs in private Drive with separate first-seen creator/backfill output. ITV reads the inbox. |
 | Analysis | **C**. Start with minimal local zero-spend text analysis and SearXNG/Tavily research. Leave the optional daily Gemini batch disabled until its handoff is proven. |
 | Pilot data | **Bundle**. Use an explicitly curated, secret-free summary of harnesses, coarse OS/server capabilities, installed global tools/skills and related constraints. Keep private repo contents, raw logs and secrets local. |
-| Read-only planner | **agy, optional for v1**. Verify effective read-only first. Use Claude Code only if agy cannot block writes and arbitrary commands. The standard scoped diff/recipe path can deliver first value. |
+| Read-only planner | **agy, optional for v1**. Verify effective read-only first. Use Claude Code only if agy cannot reliably block writes or arbitrary commands. The standard scoped diff/recipe path can deliver first value. |
 | Trial and qualification | Use passive natural-work trials, Telegram Keep/Revert and the 15 real-post qualification set. Strict isolation applies to untrusted execution and risky system changes. |
 | Scope | One global workflow profile, deterministic checks and entity-level dedupe. Defer repo profiles. Use YouTube only for explicitly submitted links. |
 

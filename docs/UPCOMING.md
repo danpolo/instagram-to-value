@@ -52,6 +52,12 @@ _auto (run `--refresh-explanations` for a fuller explanation)._
 
 **What & why.** Give recommendations a current view of the tools, skills and harnesses Dan uses. Check this profile locally and share only its curated fields.
 
+<details><summary>📖 Terms in this task</summary>
+
+- **Workflow profile** — the local description of the global harnesses, tools, skills and capabilities used to check fit.
+
+</details>
+
 _auto (run `--refresh-explanations` for a fuller explanation)._
 
 ## ITV-IMPL-4 — Audit candidates against public evidence
@@ -112,6 +118,12 @@ _auto (run `--refresh-explanations` for a fuller explanation)._
 
 **What & why.** Run the audit posts through the complete workflow and verify the real account handoff. Then trace one approved change and its trial to a measured or observable result.
 
+<details><summary>📖 Terms in this task</summary>
+
+- **First value** — one real selected post produces a verified beneficial change that Dan keeps after its passive trial.
+
+</details>
+
 _auto (run `--refresh-explanations` for a fuller explanation)._
 
 ## ITV-IMPL-9 — Enable bounded creator watch and digests
@@ -124,25 +136,14 @@ _auto (run `--refresh-explanations` for a fuller explanation)._
 
 **What & why.** After a first verified improvement, process watched creators and outstanding backfill. Reuse the same registry and send a concise digest.
 
-<details><summary>📖 Terms in this task</summary>
-
-- **Watched creator** — the creator of a selected reel, whose eligible reels are then discovered and ingested.
-
-</details>
-
 _auto (run `--refresh-explanations` for a fuller explanation)._
 
 ## Glossary
 
 _Every jargon term used above, defined once._
 
-- **Credentialless acquisition** — retrieving Instagram content with no Instagram account, login, credentials, cookies or session.
-- **Selected reel** — a Reel URL Dan intentionally sends to the Telegram bot for ingestion.
-- **Watched creator** — the creator of a selected reel, whose eligible reels are then discovered and ingested.
-- **Acquisition validation gate** — the chosen credentialless chain must acquire every reel of the representative corpus before it is accepted.
-- **Actionable outcome** — a concrete next step derived from a reel; every selected reel needs at least one.
-- **Measured evaluation** — a comparison against Dan's current baseline for an objectively measurable claim.
-- **Setup-aware evaluation** — evaluating a reel's idea against Dan's actual tools, projects, workflows and configuration.
-- **Discovery roots** — configured locations where projects, tools, skills and configuration are discovered automatically.
-- **Project profile** — a project's own root `PROJECT-PROFILE.md`, maintained by its agents and read by ITV.
-- **ITV (Instagram to Value)** — this project.
+- **Selected post** — an Instagram post Dan saves or submits to the bot, or a YouTube link he explicitly submits.
+- **Pointer** — a searchable tool, repository or technique, or a standalone prompt or rule.
+- **Tool/Idea Registry** — the local record of distinct tools, ideas, source posts, claims and lifecycle decisions.
+- **Workflow profile** — the local description of the global harnesses, tools, skills and capabilities used to check fit.
+- **First value** — one real selected post produces a verified beneficial change that Dan keeps after its passive trial.
