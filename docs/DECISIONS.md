@@ -1,9 +1,20 @@
-# Open implementation decisions
+# Implementation decisions
 
-[PLAN revision 5](PLAN.md) and charter §§1.3a and 10.6 govern dispatch. The Meta.ai and Drive transport decision and revision 4's A selections are settled. Dan's approval of the implementation plan is required before any implementation lane. The drafts for the offline foundation can start after plan approval while the three choices below are pending.
+[PLAN revision 6](PLAN.md) and charter §§1.3a, 10.6 and 10.7 govern dispatch. Dan's transport decision (`d-20261214T074239Z-aa92`) and audit answer (`d-20261214T121146Z-4677`) settle the following:
 
-| Decision | Choices and impact | Recommendation | Reply |
-| --- | --- | --- | --- |
-| Analysis route | **A** runs the local Drive-synced analysis pipeline. It gives manual work quick turns and requires upkeep for free search and text routes. **B** uses daily Gemini-led deep analysis with local intake and gating. It adds scheduling latency, Drive disclosure and reliance on included task quota. **C** combines the narrow local route and an optional scheduled deep-analysis path. It preserves quick turns and adds a second route to qualify and maintain. | C. Start with the local slice and keep the optional batch disabled until exact handoff and quality are proven. | `analysis: A`, `analysis: B` or `analysis: C` |
-| Pilot data | **Public-only** limits outbound Gemini evidence to public material and leaves more setup follow-up local. **Bundle** adds explicitly approved abstract setup fields, which can improve comparison and disclose more to Google. Full profiles and private-only material stay local. The answer is needed to implement the Gemini branch. | Public-only first. Approve any additional field explicitly after reviewing the first slice. | `pilot data: public-only` or `pilot data: bundle` with the allowed fields |
-| Read-only planning pilot | **Claude Code**, **agy**, or **both** with verified included-quota model and effort tuples and read-only enforcement. The choice determines available planning capacity and the number of effective permission boundaries to qualify. | Qualify one available Claude Code tuple first. Add agy if it passes the same boundary. | `planner: claude`, `planner: agy` or `planner: both`, with the explicit model and effort for each chosen route and a maximum launch count or resource limits |
+| Decision | Recorded answer |
+| --- | --- |
+| Saved and creator supply | Meta.ai produces Google Docs in private Drive with separate first-seen creator/backfill output. ITV reads the inbox. |
+| Analysis | **C**. Start with minimal local zero-spend text analysis and SearXNG/Tavily research. Leave the optional daily Gemini batch disabled until its handoff is proven. |
+| Pilot data | **Bundle**. Use an explicitly curated, secret-free summary of harnesses, coarse OS/server capabilities, installed global tools/skills and related constraints. Keep private repo contents, raw logs and secrets local. |
+| Read-only planner | **agy, optional for v1**. Verify effective read-only first. Use Claude Code only if agy cannot block writes and arbitrary commands. The standard scoped diff/recipe path can deliver first value. |
+| Trial and qualification | Use passive natural-work trials, Telegram Keep/Revert and the 15 real-post qualification set. Strict isolation applies to untrusted execution and risky system changes. |
+| Scope | One global workflow profile, deterministic checks and entity-level dedupe. Defer repo profiles. Use YouTube only for explicitly submitted links. |
+
+## Pending authorization and evidence
+
+- **Implementation approval** is already required by charter §1.3a. The [roadmap](ROADMAP.md) and draft brief set stay held until Dan approves revision 6. Plan approval does not authorize an individual live change.
+- **Optional planner launch settings** are the existing deferred decision from Dan's audit answer. If a real case needs an agent planner, first prove agy or the permitted Claude fallback enforces read-only and has eligible included quota. Present the proven exact harness, model and effort with a cap of 5 or 10 launches, or leave the planner disabled. A five-launch cap favors quota headroom, ten supports more cases, and staying disabled leaves complex cases deferred. Recommend five once evidence is available. Reply `planner pilot: <harness> / <model> / <effort> / 5`, `... / 10`, or `planner pilot: disabled`. No runtime tuple has been qualified by this planning work.
+- **Per-change approvals** remain in Telegram and bind the plan version, scope and expiry. Exact agent tuples, separate privileged-evaluation requests, and Keep/Revert decisions are handled when concrete evidence and a live proposal exist.
+
+No new product choice is needed to review this revision or prepare the held offline lanes.

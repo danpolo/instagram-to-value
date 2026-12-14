@@ -2,6 +2,8 @@
 
 **Status:** Accepted transport decision, 2026-12-14. Supersedes [ADR 0003](0003-credentialless-instagram-acquisition.md).
 
+**Revision 6 update** — [ADR 0006](0006-pointer-first-workflow-registry.md) supersedes the contract, setup and qualification details below. Meta.ai and private Drive remain the Instagram acquisition boundary.
+
 Dan selected native Meta.ai acquisition in charter §10.6 (`d-20261214T074239Z-aa92`). [PLAN revision 5](../PLAN.md) defines implementation and qualification. Charter §1.3a requires Dan's plan approval before implementation. Analysis routing, pilot data scope and the read-only planning pilot are [open](../DECISIONS.md).
 
 ## Decision

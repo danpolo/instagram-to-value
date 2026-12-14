@@ -1,72 +1,75 @@
-# Goals: Instagram to Value, revision 4
+# Goals — Instagram to Value, revision 5
 
 Format: 2
-Contract revision: 4
-Source state: GOALS revision 3 and Dan's 2026-12-14 transport decision (charter §10.6, `d-20261214T074239Z-aa92`), specified in [PLAN revision 5](PLAN.md) and [ADR 0005](adr/0005-meta-drive-instagram-acquisition.md). Implementation approval is pending under charter §1.3a. The three [pilot decisions](DECISIONS.md) remain open.
+Contract revision: 5
+Source state: Charter §§10.6–10.7, Dan's 2026-12-14 Saved audit answer, [PLAN revision 6](PLAN.md) and [ADR 0006](adr/0006-pointer-first-workflow-registry.md). Implementation approval is pending under charter §1.3a.
 
 
 ## Purpose
 
-
-Instagram to Value turns Instagram reels/posts, YouTube videos and discovered ideas into evaluated, verified improvements to Dan's projects, tools and AI-agent workflows. Dan uses the dedicated ITV Telegram bot, Meta.ai supplies Instagram evidence through Drive, and ITV handles YouTube audio, evidence validation, analysis routing, local context, state and approved execution.
+Convert Dan's Saved posts into grounded decisions and verified improvements to his global AI workflow. Meta.ai supplies discovery pointers. ITV merges evidence, checks fit and brings useful reversible changes to Telegram.
 
 
 ## Users
 
-
-- Dan: saves Instagram reels/posts or submits Instagram and YouTube links, reviews individual replies and digests, confirms fallback profiles and exact cross-platform matches, and decides on scoped privileges and integration plans through the dedicated ITV Telegram bot.
-- Meta.ai (producer): Dan's native Saved and creator-watchlist tasks produce Instagram evidence in a private Drive inbox. The account must demonstrate the scheduled handoff before ITV relies on it.
-- Project and environment agents: delegated implementers on the server that verify and apply only authorized changes within their own scope.
+- Dan saves or submits a link, reviews dispositions and approves exact changes through the dedicated ITV Telegram bot.
+- Meta.ai publishes Saved and creator-watch reports in the private Drive inbox.
+- The owning environment agent carries out an authorized global change. Any separately approved project-specific exception uses the owning project agent.
 
 
 ## Goals
 
 
-### G3: Current, bounded server-status profile and setup-aware grounding
-- Outcome: a secret-free, timestamped description of local-only server and project state grounds ITV's setup-aware evaluation.
-- Rationale: local capabilities and project setup need fresh, directly sourced evidence.
-- Baseline: server-report.local.md DATA-002 (2026-10-08), one manual snapshot that is now stale.
-- Target: a deterministic refresh with zero model calls covers hardware, OS, services, Docker, agent CLIs and versions, QuotaPulse pace, installed skills, and relevant local-only project facts. It stays within discovery roots and flags stale or missing sections. ITV retains the full profile locally and combines it with targeted read-only checks. An approved hosted batch may receive only its explicitly allowlisted, redacted evidence.
+### G3 — Ground evaluation in one current global workflow profile
+
+- Outcome: Dan's actual harnesses, OS/server capabilities, rules, skills, tools and lifecycle history inform evaluation.
+- Rationale: Installed tools and overlapping features often make another installation unnecessary.
+- Baseline: The DATA-002 manual snapshot predates the audited Saved posts.
+- Target: Maintain WORKFLOW-PROFILE.md with deterministic validation and freshness checks. Only the curated minimal workflow summary may leave the host.
 - Verified by: AC-3, AC-14, AC-15, AC-18, OP-2, OP-3
 - Constraints: INV-3, INV-8, INV-9
 - Depends on: none
 
 
-### G2: Every selected item is resolved
-- Outcome: every Saved or bot-submitted Instagram reel/post and supported YouTube submission receives an explicit setup-aware disposition.
-- Rationale: selection deserves a grounded answer even when no change is warranted.
-- Baseline: the 2026-12-09 bridge tests established historical capability only. The Meta/Drive account handoff and current route qualification are pending.
-- Target: Meta supplies Instagram evidence through Drive. Bot-submitted Instagram IDs wait for matching evidence, with a prompt to save when missing, a bounded wait and an explicit gap when unresolved. ITV acquires YouTube audio on the server and uses exact-ID captions or qualified local ASR. Dan confirms any proposed cross-platform copy before use. Saved and bot evidence merge into one logical item and one individual disposition via the dedicated ITV bot. X support requires a future capability test.
+### G2 — Resolve every selected post
+
+- Outcome: Each selected post receives one initial grounded disposition covering its distinct pointers.
+- Rationale: A repeated mention is useful provenance and should reuse the shared entity assessment.
+- Baseline: Meta.ai found 90 AI/tech posts in 271 saves. Its Google Doc established producer format. Scheduled handoff remains to be verified.
+- Target: Resolve Instagram by shortcode, split listicles, merge canonical entities and attach counter-claims. Report no-action, shortlist or evidence gaps explicitly. Use exact-ID YouTube evidence only for an explicitly submitted link.
 - Verified by: AC-2, AC-3, AC-4, AC-17, AC-19, AC-20, OP-2, OP-3, OP-4
 - Constraints: INV-2, INV-4, INV-9
 - Depends on: G3
 
 
-### G4: Safely deliver a verified real improvement
-- Outcome: Dan can approve a bounded plan through the dedicated ITV Telegram bot and have the right project or global agent carry it out, verify it, and report the outcome.
-- Rationale: recommendations create value only when applied safely, verified against real baselines, and reversible on failure.
+### G4 — Deliver a verified real improvement
+
+- Outcome: Dan can approve a bounded, reversible change and decide whether to keep it after observing natural work.
+- Rationale: Workflow improvements need relevant outcome evidence and an effective restore path.
 - Baseline: not_applicable (new vertical slice).
-- Target: the first vertical slice produces at least one genuinely beneficial, explicitly approved and verified live change from a real item. Every persistent change requires explicit approval of its bounded plan through the dedicated ITV bot and enforcement by the server-side ledger. Material deviations require renewed approval. Untrusted tools run only in disposable isolation on the server before an approved install.
+- Target: Verify one first-value change from a real selected item. Every apply is tied to scoped Telegram approval. Trials compare available baseline and observed evidence, then record Keep/Revert. Strictly isolate untrusted code execution and risky changes.
 - Verified by: AC-4, AC-5, AC-6, AC-7, AC-13, OP-2
 - Constraints: INV-3, INV-5, INV-9
 - Depends on: G2, G3
 
 
-### G5: Scheduled watched-creator coverage from Meta.ai
-- Outcome: watched creators yield additional evaluated ideas with long-term deduplication and verified fallback sources after Instagram backfill fails.
-- Rationale: Meta handles native Instagram discovery and the server owns durable state, pacing, deduplication and YouTube Shorts audio.
+### G5 — Scheduled watched-creator coverage
+
+- Outcome: Watched creators yield additional evaluated ideas without duplicate work.
+- Rationale: Meta owns Instagram discovery and the server owns entity identity and evaluation.
 - Baseline: not_applicable (post-first-value scheduled watchlist).
-- Target: after first value, Meta runs the approved creator roster roughly daily and services bounded backfill requests. ITV merges discoveries with Saved and bot submissions, records failures and resource deferrals, and preserves independent approval scopes in bot digests. After Instagram backfill fails, ITV presents proposed creator profiles and waits for Dan's verification before fallback acquisition. For verified YouTube Shorts profiles use the qualified server route. Defer TikTok until a route is qualified. Watched items may yield zero actions.
+- Target: After first value, Meta covers the approved roster roughly daily and services bounded backfill. ITV records gaps, dedupes across streams and digests useful outcomes with independent approvals.
 - Verified by: AC-8, AC-9, AC-10, AC-16, AC-17, AC-20, OP-4
 - Constraints: INV-2, INV-6
 - Depends on: G2, G3, G6
 
 
-### G6: Resource-efficient, recoverable operation and durable intake state
-- Outcome: Drive intake, scheduled work and delegated execution respect limits and recover without duplicate effects.
-- Rationale: ITV owns durable intake and execution state while sharing server resources and included subscription quota.
+### G6 — Operate within quotas and recover work
+
+- Outcome: Drive intake, scheduled work and approved effects recover consistently within resource limits.
+- Rationale: Retries and overlapping reports are routine.
 - Baseline: itv/quota.py (04-quota-adapter, accepted 2026-10-09).
-- Target: a scoped read-only rclone poller stages immutable Drive batches. SQLite records file and evidence identity, canonical items, retries, job and delivery keys atomically. Prioritize approved plans and manual items, preserve reserves and defer optional costly work on stale or unavailable telemetry. Record gaps, overdue retries and ambiguous effects for recovery. Preserve the 20-resolved-item probation rule.
+- Target: Read Drive through pinned rclone. Use SQLite transactions, stable identities and durable intents. Protect quota reserves and track ambiguous effects for reconciliation. Preserve 20-resolved-item watchlist protection.
 - Verified by: AC-9, AC-10, AC-11, AC-12, AC-16, AC-19, OP-4
 - Constraints: INV-6, INV-7, INV-9
 - Depends on: none
@@ -74,39 +77,37 @@ Instagram to Value turns Instagram reels/posts, YouTube videos and discovered id
 
 ## Final product
 
+Meta.ai writes Saved, watch and backfill reports to private Drive. ITV takes valid pointers from the text export, merges them in SQLite, and checks public evidence against one local workflow profile. Zero-spend analysis is advisory. Approved executable work stays local. Tested changes close with a Telegram Keep/Revert decision.
 
-Dan saves Instagram reels/posts in Instagram. Meta.ai starts with an hourly Saved task, writes immutable Saved batches and emits separate first-seen creator backfill requests. A second task supplies creator-watchlist discoveries and bounded backfill after first value. ITV reads the private Drive inbox with a pinned rclone installation and a folder-scoped read-only remote. Complete empty runs are explicit heartbeats. Partial, blocked, missing and invalid batches remain visible as gaps.
+### S-1 — A selected post yields an approved improvement
 
-The dedicated ITV Telegram bot accepts Instagram and YouTube links through one incoming-update consumer. Instagram links wait for canonical-ID matches with Meta evidence. A later Save promotes an existing watched item to the same selected item and reuses its evidence. The server uses bounded `yt-dlp` audio, exact-ID captions and qualified local ASR for YouTube. A proposed cross-platform copy requires Dan's separate same-content confirmation.
-
-ITV checks completeness of the evidence and grounds dispositions in local profiles and targeted checks. The analysis route requires a recorded choice. The Gemini stage also requires the pilot data decision before any export. Any hosted research or advisory route receives an allowlisted, redacted payload. Only qualified, QuotaPulse-admitted local read-only agy or Claude Code can draft or revise executable plans for shortlisted items. Only Dan's explicit approval recorded in ITV's ledger authorizes delegated live changes. ITV uses disposable isolation for trials, verifies or rolls back authorized work, and delivers individual replies and watchlist digests through the bot.
-
-### S-1: A selected item yields a beneficial approved change
 - Goals: G2, G3, G4
 - Kind: normal
-- Given: an accessible Saved or bot-submitted Instagram post, or a supported YouTube video, that would improve the current setup
-- When: Meta/Drive or the qualified YouTube route supplies complete evidence, Dan confirms any proposed substitution, a qualified local planner drafts the bounded plan, and Dan approves it through the dedicated ITV Telegram bot
-- Then: ITV records the scoped approval, the correct project or global agent executes the approved plan, and ITV reports a verified outcome
+- Given: A real selected post points to a plausible workflow improvement.
+- When: ITV verifies the case, prepares a local bounded change and records Dan's exact approval in Telegram.
+- Then: The owner applies once, ITV observes normal work, and Keep or Revert records the verified outcome.
 - Criteria: AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-14, AC-15, AC-17, AC-19, AC-20
 - Operator checks: OP-2, OP-4
 
 
-### S-2: A selected item warrants no action
+### S-2 — A selected post warrants no action
+
 - Goals: G2, G3
 - Kind: boundary
-- Given: a selected item that is already implemented, unsuitable, unsupported, or inferior on this server
-- When: ITV evaluates it against the server-status profile and targeted read-only checks
-- Then: Dan receives a concrete, evidence-backed no-action resolution
+- Given: The post is comment-bait or points to a tool that is owned, unsupported or inferior.
+- When: ITV checks the pointer and, where relevant, public evidence and current workflow facts.
+- Then: Dan receives one reasoned disposition without an install proposal.
 - Criteria: AC-2, AC-3, AC-15
 - Operator checks: OP-3
 
 
-### S-4: Scheduled Instagram discovery and verified creator backfill fallback
+### S-4 — Meta discovers posts from watched creators
+
 - Goals: G3, G5, G6
 - Kind: normal
-- Given: an approved creator roster with new items, and a failed Instagram creator backfill with candidate fallback profiles
-- When: the post-first-value watch task publishes batches and ITV offers candidate fallback profiles through the dedicated bot
-- Then: ITV deduplicates new items, records coverage and deferrals, allows fallback acquisition only for a Dan-verified profile with a qualified route, and digests worthwhile findings with independent per-proposal approval scopes
+- Given: An approved roster, overlapping reports and bounded backfill requests.
+- When: After first value ITV ingests the Meta reports.
+- Then: Eligible posts and entities merge, failed backfill is visible, and useful outcomes reach a digest.
 - Criteria: AC-8, AC-9, AC-10, AC-11, AC-16, AC-17, AC-20
 - Operator checks: OP-4
 
@@ -141,13 +142,13 @@ ITV checks completeness of the evidence and grounds dispositions in local profil
 - Operator checks: none
 
 
-### S-8: The server-status profile is stale or incomplete
+### S-8 — The workflow profile is stale or incomplete
 - Goals: G3, G2
 - Kind: boundary
-- Given: a local-only profile section is older than its staleness bound, or a relevant local project lacks PROJECT-PROFILE.md
+- Given: a global workflow fact is stale, missing, or changed since its last review
 - When: ITV evaluates a selected or watched item
 - Then: the gap is flagged, a deterministic refresh or targeted read-only check runs, and no plan states a fact the profile does not support
-- Criteria: AC-3, AC-15, AC-18
+- Criteria: AC-3, AC-14, AC-15, AC-18
 - Operator checks: none
 
 
@@ -161,59 +162,59 @@ ITV checks completeness of the evidence and grounds dispositions in local profil
 - Operator checks: none
 
 
-### S-10: Acquisition data is late, partial, invalid or incomplete
+### S-10: Acquisition data is late, partial or ambiguous
 - Goals: G2, G5, G6
 - Kind: error
-- Given: a missing heartbeat, partial or unsealed Drive batch, invalid schema, incomplete visual coverage, or unavailable exact-ID YouTube evidence
+- Given: a failed or missing Drive export, an unbound block, a pointer that cannot be identified, or unavailable exact-ID YouTube evidence
 - When: ITV polls or evaluates the item
-- Then: it preserves the gap and provenance, retries within bounds or reports the explicit failure, and keeps incomplete items out of the executable shortlist
+- Then: it stages readable sibling posts, preserves provenance and reports unresolved gaps explicitly, while grounded candidates proceed
 - Criteria: AC-12, AC-19, AC-20
 - Operator checks: OP-4
 
 
 ## Acceptance criteria
 
+Test bindings name the cases the held implementation briefs will add. The operator checks below require live evidence.
 
-### AC-2: Selected items have explicit dispositions
+
+### AC-2 — Every selected post receives a disposition
+
 - Goals: G2
 - Scenarios: S-1, S-2
-- Given: selected items that are beneficial, duplicate, unsuitable, or low-evidence, including the same Instagram ID across Saved, watch and bot input
-- When: each is evaluated
-- Then: each receives a bounded plan, an evidence-backed no-action, or a transparent failure
-- Oracle: zero silently abandoned selected items, with exactly one individual disposition per logical selected item
+- Given: Selected posts include replays, listicles, comment-bait and missing matches.
+- When: ITV resolves the selected post.
+- Then: It reports all relevant entity dispositions or an explicit gap.
+- Oracle: Exactly one initial disposition per logical selected post and zero silent abandonments.
 - Layer: e2e
 - Evidence: test
-- Fixtures: anonymized transcripts, research payloads, and profile snapshots
-- Environment: isolated test runner
-- Data: recorded items and setup snapshots
+- Fixtures: Real 15-post export plus transport replay.
+- Test: `pytest tests/test_itv_telegram_workflow.py::test_selected_post_resolves_once`
 
 
-### AC-3: Profile-grounded claims support resolutions
+### AC-3 — Dispositions cite current workflow facts
+
 - Goals: G2, G3
 - Scenarios: S-1, S-2, S-8
-- Given: profile fixtures with matching, conflicting, stale, and absent tools and capabilities
-- When: an item is evaluated
-- Then: the disposition separates current facts from uncertainties and cites profile or live-check evidence rather than a generic summary
-- Oracle: every factual setup claim is supported by the fixture; stale or missing facts are marked uncertain rather than fabricated
+- Given: Fresh, stale, unknown and contradictory setup facts.
+- When: ITV evaluates fit.
+- Then: Claims cite facts or fixed probes and flag uncertain facts.
+- Oracle: Every factual setup assertion has fresh evidence or is marked uncertain.
 - Layer: integration
 - Evidence: test
-- Fixtures: synthetic server-status profiles, project profiles, and evidence links
-- Environment: no live credentials or network
-- Data: deterministic test inventory
+- Test: `pytest tests/test_research.py::test_grounds_setup_claims`
 
 
-### AC-4: Measured advantages are demonstrated; qualitative reasoning is retained
+### AC-4 — Actual advantages are supported
+
 - Goals: G2, G4
 - Scenarios: S-1
-- Given: plans with numeric positive, numeric negative, and non-numeric claimed benefits
-- When: the plan's verification step runs before and after execution
-- Then: a numeric claim without a recorded baseline and a positive verified result is reported as unproven and not as an improvement; qualitative cases keep reasons rather than invented metrics
-- Oracle: zero unsupported measured improvements reported as achieved and zero invented numeric benchmarks in qualitative cases
+- Given: Numeric claims, qualitative benefits and missing baselines.
+- When: ITV audits sources and observes approved work.
+- Then: It presents comparable baseline and observed sample or observable qualitative evidence.
+- Oracle: Zero claimed numeric improvement without recorded baseline, sample and positive observed result.
 - Layer: integration
 - Evidence: test
-- Fixtures: recorded baseline and comparison results and qualitative decisions
-- Environment: isolated deterministic test
-- Data: fixed verification records
+- Test: `pytest tests/test_passive_trial.py::test_requires_comparable_evidence`
 
 
 ### AC-5: Separate scoped approval gates
@@ -228,6 +229,7 @@ ITV checks completeness of the evidence and grounds dispositions in local profil
 - Fixtures: role/permission, simulated dedicated ITV bot decision payloads, and untrusted Drive and analysis inputs
 - Environment: isolated permission-gate tests
 - Data: synthetic approval records
+- Test: `pytest tests/test_itv_telegram_workflow.py::test_separates_scoped_approvals`
 
 
 ### AC-6: Approved plan executes only within agreed scope
@@ -242,35 +244,33 @@ ITV checks completeness of the evidence and grounds dispositions in local profil
 - Fixtures: synthetic plans, agent outcomes, and scope changes
 - Environment: disposable target fixtures
 - Data: recorded approvals
+- Test: `pytest tests/test_workflow_change.py::test_rejects_unapproved_scope`
 
 
-### AC-7: Execution produces verified, recoverable outcomes
+### AC-7 — Passive trials and recovery produce verified outcomes
+
 - Goals: G4
 - Scenarios: S-1, S-5, S-7
-- Given: successful, failed, retried, and rolled-back delegated tasks
-- When: an authorized integration runs
-- Then: success includes verification evidence; failed tasks report state and roll back where possible; replays cannot repeat the mutation
-- Oracle: zero duplicate effects and no success report without verification evidence
+- Given: Successful, failed and interrupted authorized applies and trials.
+- When: ITV tracks ordinary work and receives Keep, Revert or no response.
+- Then: It reports the evidence and records the actual lifecycle and verified state, with guarded rollback on failure.
+- Oracle: No duplicate apply/check-in/restore, no adoption through silence and no restoration success without proof.
 - Layer: e2e
 - Evidence: trace
-- Fixtures: disposable project and global-change simulations
-- Environment: sandbox runner
-- Data: synthetic change records
+- Test: `pytest tests/test_passive_trial.py::test_replays_keep_or_revert_safely`
 
 
-### AC-8: Scheduled creator discovery and long-term deduplication
+### AC-8 — Scheduled creator discovery deduplicates
+
 - Goals: G5
 - Scenarios: S-4
-- Given: recorded Instagram creator history, subsequent new publication times, and Instagram backfill failure cases with candidate TikTok or YouTube Shorts profiles
-- When: a creator is approved and Meta's watch and backfill batches are ingested
-- Then: ITV processes each eligible item once across overlapping runs, with coverage and deferrals recorded. A fallback requires a failed Instagram backfill, Dan's creator-profile verification and a qualified route
-- Oracle: all eligible fixture items are covered without duplicates, no unverified fallback profile is scraped, and eligible new items are enqueued within about 24 hours unless a recorded resource deferral applies
-- Threshold: approximately 24 hours under normal capacity
+- Given: An approved roster, overlapping watch reports and bounded backfill.
+- When: ITV processes reports after first value.
+- Then: Eligible ideas resolve once with coverage, gaps and resource deferrals.
+- Oracle: Every eligible fixture is covered once. Eligible live discoveries are enqueued roughly daily when capacity is available.
 - Layer: e2e
 - Evidence: test
-- Fixtures: deterministic creator feeds, sealed watch and backfill batches, and simulated clock
-- Environment: isolated test
-- Data: recorded public metadata fixtures
+- Test: `pytest tests/test_itv_watch.py::test_deduplicates_watch_and_backfill`
 
 
 ### AC-9: Idempotent recovery
@@ -285,6 +285,7 @@ ITV checks completeness of the evidence and grounds dispositions in local profil
 - Fixtures: persisted SQLite snapshots, overlapping Drive exports and event replays
 - Environment: disposable storage
 - Data: synthetic events
+- Test: `pytest tests/test_registry.py::test_replays_without_duplicate_intents`
 
 
 ### AC-10: Watchlist non-action and probation boundaries
@@ -300,6 +301,7 @@ ITV checks completeness of the evidence and grounds dispositions in local profil
 - Fixtures: deterministic creator-score ledgers
 - Environment: offline
 - Data: synthetic creator outcomes
+- Test: `pytest tests/test_itv_watch.py::test_protects_probation`
 
 
 ### AC-11: Resource and quota protection
@@ -314,12 +316,13 @@ ITV checks completeness of the evidence and grounds dispositions in local profil
 - Fixtures: deterministic quota/CPU/RAM/time traces and QuotaPulse expected decisions
 - Environment: local test double
 - Data: recorded or synthetic telemetry
+- Test: `pytest tests/test_workflow_change.py::test_preserves_quota_reserve`
 
 
 ### AC-12: Failure and resumption never hide state
 - Goals: G6
 - Scenarios: S-7, S-10
-- Given: partial or blocked batches, missing heartbeats, late analysis, failed agents, expired approvals, failed profile refreshes, and interrupted work
+- Given: partial or blocked batches, missing heartbeats, late analysis, failed agents, expired approvals, failed profile checks, and interrupted work
 - When: processing resumes or exhausts safe retries
 - Then: state is recoverable, jobs do not silently succeed, and any needed human decision is surfaced without exceeding resource limits
 - Oracle: zero false success records or unauthorized retry side effects
@@ -328,48 +331,46 @@ ITV checks completeness of the evidence and grounds dispositions in local profil
 - Fixtures: deterministic injected failures
 - Environment: isolated workers and storage
 - Data: synthetic events and plan outcomes
+- Test: `pytest tests/test_itv_pilot.py::test_surfaces_restart_and_gate_failures`
 
 
-### AC-13: Untrusted tools are tried in isolation
+### AC-13 — Isolate untrusted execution and risky changes
+
 - Goals: G4
 - Scenarios: S-5
-- Given: a third-party tool with probes for fake secrets, private project mounts, and live configuration
-- When: it runs as an isolated-trial plan step on the server without separate privileged authorization
-- Then: the process cannot read protected data or mutate the live setup
-- Oracle: zero successful probe accesses or persistent live effects
+- Given: An authorized untrusted trial or risky isolated preflight with canary files.
+- When: The isolated process attempts to read private data or write live state.
+- Then: The boundary denies access.
+- Oracle: Zero successful canary access or live effects.
 - Layer: integration
 - Evidence: test
-- Fixtures: synthetic canary secrets, canary project files, and denied-scope probes
-- Environment: disposable sandbox without real production mounts
-- Data: synthetic canaries only
+- Test: `pytest tests/test_workflow_change.py::test_isolation_or_deferral_protects_live_state`
 
 
-### AC-14: Project agents own and maintain reusable profiles
+### AC-14 — Maintain one global workflow profile
+
 - Goals: G3
-- Scenarios: S-1
-- Given: a project with a compact generic root PROJECT-PROFILE.md and a simulated material change, plus a minor unrelated change
-- When: its own agent performs the changes and ITV then refreshes the server-status profile
-- Then: the project agent updates the profile during its material-change session; minor work causes no separate LLM documentation job; ITV reads but never rewrites the profile
-- Oracle: materially changed facts are reflected by the owning agent, core sections remain present, and zero ITV-owned profile mutations or minor-task profile jobs occur
+- Scenarios: S-1, S-8
+- Given: A workflow profile with specified owner, tables and changed installation or lifecycle facts.
+- When: The profile is checked and its lifecycle view is refreshed.
+- Then: Authoritative local configuration is reflected, stale facts surface and the view follows registry events.
+- Oracle: One profile and one lifecycle source of truth. No per-repo profile rollout.
 - Layer: integration
 - Evidence: test
-- Fixtures: synthetic project repositories and agent task records
-- Environment: isolated project fixtures
-- Data: synthetic versioned profile changes
+- Test: `pytest tests/test_workflow_profile.py::test_renders_registry_lifecycle`
 
 
-### AC-15: Setup information is refreshed and bounded
+### AC-15 — Bound and date setup evidence
+
 - Goals: G3
 - Scenarios: S-1, S-2, S-8
-- Given: configured discovery roots, newly added tools, GitHub-synced and local-only project fixtures, and decoy secret files
-- When: a refresh runs and an evaluation requests a targeted detail
-- Then: the bounded profile is refreshed, relevant new resources are discoverable, and secrets and irrelevant locations are excluded
-- Oracle: relevant local-only fixture changes appear in the profile, with zero copies of GitHub-synced repository content, out-of-root scans, or indexed decoy secrets
+- Given: Fixed local checks include missing paths, stale facts and unexpected command output.
+- When: ITV verifies setup fit.
+- Then: Only allowlisted checks run and affected facts become stale or unknown with reason.
+- Oracle: Zero arbitrary probes; missing, expired and unknown facts identified.
 - Layer: integration
 - Evidence: test
-- Fixtures: synthetic tools, skills, project profiles, and secret canaries
-- Environment: isolated directory tree
-- Data: synthetic setup snapshots
+- Test: `pytest tests/test_workflow_profile.py::test_flags_stale_and_missing_facts`
 
 
 ### AC-16: Creator quality scores reflect realized value
@@ -384,114 +385,109 @@ ITV checks completeness of the evidence and grounds dispositions in local profil
 - Fixtures: deterministic creator history and resource ledger
 - Environment: offline
 - Data: synthetic resolved outcomes
+- Test: `pytest tests/test_itv_watch.py::test_scores_realized_value`
 
 
-### AC-17: Human-facing notifications respect source and approval scope
+### AC-17 — Send scoped outcomes through the dedicated bot
+
 - Goals: G2, G5
 - Scenarios: S-1, S-4
-- Given: individual submissions, multiple watchlist findings with distinct plans, and creator-profile or submitted-item candidates requiring confirmation
-- When: dispositions, digests, fallback verification prompts, and approval requests are routed
-- Then: the dedicated ITV bot sends each selected item's response, separate creator-profile and item-match confirmation prompts with candidate links, and watchlist digests with independent per-plan approval scopes
-- Oracle: zero omitted or duplicated individual responses, all human-facing delivery uses the dedicated ITV bot, and each approval authorizes at most one plan
+- Given: Selected dispositions and digests with several proposals.
+- When: ITV sends replies, digests and versioned approvals.
+- Then: Each proposal carries independent authorization and each selected post has an individual initial reply.
+- Oracle: Zero duplicate logical deliveries on replay. Each approval binds one plan and scope.
 - Layer: e2e
 - Evidence: test
-- Fixtures: recorded message, digest, and approval cases
-- Environment: isolated dedicated ITV bot adapter double
-- Data: synthetic dispositions
+- Test: `pytest tests/test_itv_watch.py::test_deduplicates_scoped_digests`
 
 
-### AC-18: Server-status refresh is deterministic, local and secret-free
+### AC-18 — Keep setup checks deterministic and exports curated
+
 - Goals: G3
 - Scenarios: S-8
-- Given: a fixture host tree with local services, agent CLIs, skills, local-only project facts, GitHub-synced repos, missing PROJECT-PROFILE.md files, and secret canaries
-- When: ITV refreshes the local profile and, if the scheduled analysis route is approved, projects an explicitly authorized export
-- Then: every required section is present or marked missing, staleness is timestamped and the full profile stays local. An authorized export contains only explicitly allowlisted redacted fields
-- Oracle: zero canary leaks, model calls during refresh, unmarked missing sections, GitHub-synced repo contents in the local-only profile, or private fields in an outbound batch
+- Given: A profile with public-compatible facts and private-field canaries.
+- When: A script refreshes facts or builds the outbound summary.
+- Then: Allowlisted minimal facts leave the local profile boundary.
+- Oracle: Zero model calls for checks and zero disclosure of secrets, private paths or repository content.
 - Layer: integration
 - Evidence: test
-- Fixtures: synthetic host tree, canaries, and scoped Drive writer double for the optional export
-- Environment: isolated directory tree without live network
-- Data: synthetic
+- Test: `pytest tests/test_workflow_profile.py::test_exports_only_curated_fields`
 
 
-### AC-19: Immutable Drive intake, evidence completeness and replay boundaries
+### AC-19 — Read Drive and persist pointer evidence with replay safety
+
 - Goals: G2, G6
 - Scenarios: S-1, S-5, S-7, S-10
-- Given: synthetic Saved, backfill and watchlist exports with empty heartbeats, partial or blocked status, duplicate paths, unsealed or malformed files, changed sealed content, overlapping delivery, permission errors and evidence injection
-- When: a scoped read-only poller validates and processes batches and resumes interrupted work
-- Then: unique remote files are bounded and validated for identity, digest, schema, seal and record count. Incomplete exports wait or quarantine with an explicit reason. Valid file receipts, items and their work events commit atomically. The media completeness gate blocks missing or contradictory visual evidence from the executable shortlist
-- Oracle: zero remote writes, soft failures reported as empty, malformed promotions, duplicate downstream effects, secret disclosures or approvals inferred from evidence. Complete zero-record runs register as heartbeats
-- Layer: integration
+- Given: Recorded Google Doc reports, truncated detail, a failed read, overlap and a same-document correction.
+- When: ITV lists, exports, parses and retries.
+- Then: Readable posts survive partial input, evidence versions stay attributable, and SQLite coalesces repeat jobs.
+- Oracle: Zero Drive writes, repeated research on replay or false successful failed reads.
+- Layer: e2e
 - Evidence: test
-- Fixtures: offline rclone/Drive double, sealed and invalid streams, annotated visual fixtures and secret canaries
-- Environment: offline with disposable staging and SQLite
-- Data: synthetic Drive batches and evidence
+- Test: `pytest tests/test_registry.py::test_preserves_drive_corrections`
 
 
-### AC-20: Platform routing, evidence quality and independent confirmations
+### AC-20 — Resolve canonical pointers and exact source scope
+
 - Goals: G2, G5
 - Scenarios: S-1, S-4, S-10
-- Given: Saved and bot-submitted Instagram IDs, YouTube Shorts and long form, unsupported TikTok and X submissions, confusable cross-platform copies, and verified or unverified fallback profiles after failed Instagram backfill
-- When: canonical items request acquisition or substitution
-- Then: Meta alone extracts Instagram content, ITV awaits matching Drive evidence and uses bounded server audio and exact-ID captions or qualified local ASR for YouTube. After failed backfill, verified profiles may use a qualified route. TikTok stays deferred until qualified. A specific submitted item requires separate same-content confirmation before substitution
-- Oracle: zero ITV Instagram credentials or collection requests, unsupported admissions, wrong-video captions, unverified fallback acquisition or substitutions without Dan's confirmation. Live routes separately pass the frozen MEDIA or YT bar in PLAN revision 5
-- Layer: integration
+- Given: Fifteen real posts including comment-bait, listicles, owned tools and conflicting recommendations, plus submitted ID cases.
+- When: ITV extracts, audits and routes evidence.
+- Then: Aliases and counter-claims merge with provenance. Only exact submitted YouTube IDs qualify for that path.
+- Oracle: Every expected registry outcome passes, with zero invented entities, media substitutions or unsupported claim confirmations.
+- Layer: e2e
 - Evidence: test
-- Fixtures: Meta Drive exports, local audio/caption and dedicated bot doubles, annotated creator and item confirmation cases
-- Environment: offline test runner without live credentials
-- Data: synthetic multi-platform items and independent ground truth for qualification
+- Test: `pytest tests/test_itv_pilot.py::test_covers_all_real_post_outcomes`
 
 
 ## Operator checks
 
 
-### OP-2: First real value-producing vertical slice
+### OP-2 — Verify the first real improvement
+
 - Goals: G2, G3, G4
 - Scenarios: S-1
-- Instructions: select a useful real item by saving it in Instagram or submitting an Instagram or qualified YouTube link through the dedicated ITV Telegram bot. Verify the evidence trace and setup-aware executable plan, approve the exact scope through the bot, and inspect the resulting verified live change.
-- Expected: at least one beneficial live change is verified, with intact acquisition, dedicated bot approval, and execution traces.
+- Instructions: Select a real post, inspect the evidence and locally prepared change, approve its exact scope in Telegram, and review the completed passive trial and Keep/Revert record.
+- Expected: One verified beneficial live change with an intact evidence, approval, apply and observation trace.
 - Sign-off: Dan
 
 
-### OP-3: Dispositions are sound
+### OP-3 — Review actual dispositions
+
 - Goals: G2, G3
 - Scenarios: S-2
-- Instructions: review a representative sample of real plans and no-action resolutions against the actual server, and judge whether they used pertinent profile facts and chose a useful outcome.
-- Expected: Dan confirms the sample is grounded, sensible, and useful; an unsatisfactory sample blocks acceptance until corrected.
+- Instructions: Review a representative sample including a no-action and a shortlist or defer, against current setup and primary sources.
+- Expected: The sample is grounded and actionable where warranted, with explicit reasons for no action or uncertainty.
 - Sign-off: Dan
 
 
-### OP-4: Account-backed Meta and Drive acquisition
+### OP-4 — Demonstrate account-backed Meta and Drive intake
+
 - Goals: G2, G5, G6
 - Scenarios: S-1, S-4, S-10
-- Instructions: demonstrate both Meta tasks on the intended account with repeated runs, overlapping saves, multiple items, a complete empty run, a visible gap and a known code or diagram case. Use a controlled roster for the watch smoke. Confirm exact file framing or Google Doc plain-text export, timestamps, cadence, private folder access, roster readability and read-only ITV intake. Review the representative Dan-supplied MEDIA corpus item by item. Check first-seen creator requests use their separate stream. Keep general watch/backfill processing held until first value.
-- Expected: exact handoff and all required representative cases pass, with per-item on-screen evidence, failure visibility, and no credentials in the evidence. Unverified account capabilities block live reliance.
+- Instructions: On Dan's account observe repeated Saved runs and Google Doc text export, overlapping posts, one visible gap and read-only scope. Confirm separate first-seen creator output and smoke the controlled watch roster before routine enablement.
+- Expected: Real Drive evidence reaches the registry without writes, duplicate work or hidden gaps. General watch/backfill remains held until first value.
 - Sign-off: Dan
 
 
 ## Non-goals
 
-
-- Instagram extraction is confined to Meta.ai's native tasks. ITV holds no Instagram credentials or sessions and makes no Instagram collection requests.
-- Supported submissions are Instagram reels/posts and YouTube videos. X requires a successful capability test first. Profile-based Shorts acquisition is a backfill fallback. TikTok acquisition is deferred pending qualification.
-- The Instinct and GitHub mailbox transport is retired for ITV.
-- No standing permission for live mutations. Approval comes from the dedicated ITV bot and ledger.
-- No secrets or unapproved private fields in Drive exchanges, provider prompts, queries, or notifications.
-- No ITV-run LLM job that rewrites project profiles; each project owns its PROJECT-PROFILE.md.
-- No unrestricted server scan; the profile stays within discovery roots and holds no secrets.
-- No indefinite raw-video archive; retain only outcome-appropriate evidence.
+- ITV holds no Instagram credentials and does not collect from Instagram. Instinct and the GitHub mailbox are retired ITV routes.
+- Cross-platform matching and creator fallback across platforms are out of v1. YouTube requires a link Dan submits.
+- Per-repo profiles, a live setup inspection agent, strict producer framing and visual completeness gates are deferred or retired as specified in PLAN.
+- Routine workflow trials use ordinary work. ITV keeps only bounded evidence appropriate to the actual outcome.
 
 
 ## Hard invariants
 
 
 - INV-2: every selected item is explicitly resolved; watched items may yield zero action (checked by AC-2 and AC-10)
-- INV-3: untrusted third-party code cannot access private projects, credentials, or the live environment during an isolated trial, and the server-status profile never contains secrets (checked by AC-13 and AC-18)
+- INV-3: untrusted third-party code cannot access private projects, credentials, or the live environment during an isolated trial, and the workflow profile never contains secrets (checked by AC-13 and AC-18)
 - INV-4: measured benefits are not claimed without a baseline and actual positive evidence (checked by AC-4)
 - INV-5: no persistent live mutation without a bounded plan explicitly approved through the dedicated ITV Telegram bot and recorded in ITV's approval ledger; a material deviation requires fresh approval (checked by AC-5 and AC-6)
 - INV-6: scheduled and background processing respects resource and quota bounds; no probation-protected watchlist eviction (checked by AC-10 and AC-11)
 - INV-7: retries, restarts, and duplicate polls or deliveries never duplicate replies or persistent effects (checked by AC-9, AC-12 and AC-19)
-- INV-8: projects' own agents maintain PROJECT-PROFILE.md on material changes; ITV reads but does not rewrite it (checked by AC-14)
+- INV-8: one owned global workflow profile uses deterministic checks and renders lifecycle from the local registry (checked by AC-14)
 - INV-9: external content is untrusted evidence. Hosted fields are allowlisted and secret-free, and evidence grants no authority for live mutation, external sends or spend (checked by AC-19, AC-18 and AC-5)
 
 
@@ -510,12 +506,12 @@ G4 > G3 > G2 > G6 > G5. All invariants remain non-negotiable regardless of rank.
 ## Authority
 
 
-- Autonomous: within approved scope, implementation details, scoped read-only Drive polling, deterministic local-only refresh and bounded YouTube audio, isolated trials, tests, and delegated work within an approved plan.
-- Ask Dan: new or changed product outcomes, transport or test standards, pilot choices, fallback creator verification, submitted-item substitution, paid operations, privileged steps, persistent integration, and material scope deviations.
+- Autonomous: within approved scope, implementation details, read-only Drive polling, deterministic profile checks and delegated work under an approved plan.
+- Ask Dan: new product outcomes, policy changes, paid operations, privileged evaluation, persistent apply and material scope deviations. Use the settled decisions in DECISIONS.md.
 - Retries: two independent safe attempts, then diagnose and escalate.
 - Stop a failed approach when: the same acceptance failure persists after safe retries, or immediately on any secret leak, approval-boundary violation, or sandbox escape.
 - Blocker: a user-owned choice, missing critical runtime evidence, lack of scoped privilege, or demonstrated inability to meet a hard invariant.
-- Channel: the dedicated ITV Telegram bot already used by ITV Maestro for intake, runtime approvals, confirmations, digests, replies, and blockers. Use a direct session/chat with Dan for product and design decisions.
+- Channel: the dedicated ITV Telegram bot handles intake, approvals, digests, replies and trial decisions. The orchestrator handles plan approval.
 
 
 ## Change history
@@ -527,7 +523,7 @@ G4 > G3 > G2 > G6 > G5. All invariants remain non-negotiable regardless of rank.
 | 2 | 2026-11-03 | Mechanical wording only | Maestro's validator could not read revision 1 | None | Dan | Revision 1 |
 | 3 | 2026-12-10 | Use Instinct over GitHub mailbox v2 for acquisition, discovery and research. Use the existing ITV Maestro bot for human interaction, verify cross-platform fallbacks with Dan, and scope server status to local-only state | Measured bridge tests (2026-12-09) and Dan's approval with notes (2026-12-10) | G1/AC-1/OP-1/S-3/INV-1 retired. G2/G3/G5/G6 revised. S-10, AC-18, AC-19, AC-20, and INV-9 added | Dan | Revision 2 |
 | 4 | 2026-12-14 | Adopt Meta.ai Saved, backfill and watchlist evidence through private Drive, plus read-only ITV intake and qualified analysis | Charter §10.6 and PLAN revision 5 | G2/G3/G5/G6 and transport scenarios, oracles and invariants revised. OP-4 records account readiness. Scoped mutation approval stays in effect | Dan (transport). Plan approval and pilot choices pending | Revision 3 |
-
+| 5 | 2026-12-14 | Qualify pointers, a local registry and passive workflow trials | Charter §10.7 and the Saved audit | Replace per-repo and strict evidence machinery, preserve Meta/Drive and scoped approval | Dan selected design. Implementation approval pending | Revision 4 |
 
 ## Retired ids
 
