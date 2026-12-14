@@ -3,21 +3,19 @@
 This context defines project-specific language for Instagram acquisition and ingestion so design and implementation use the same boundaries.
 ## Terms
 
-### Credentialless acquisition
+### Meta.ai acquisition
 
-Retrieval of Instagram content using no Instagram account, login, credentials, authenticated cookies, or user session. It may use a free hosted provider or a self-hosted open-source tool.
-Avoid: public scraping, anonymous scraping when the distinction could be confused with Instagram account privacy.
-### Selected reel
+Native extraction by Dan's Meta.ai tasks into the private Drive inbox. ITV uses a scoped read-only Drive remote and holds no Instagram credentials or session. See [ADR 0005](docs/adr/0005-meta-drive-instagram-acquisition.md).
+### Selected item
 
-A Reel URL intentionally sent by the user to the Telegram bot for ingestion.
-Avoid: saved reel, interesting reel when referring to the system state.
+An Instagram post or Reel Dan saves or submits to the bot, or a supported YouTube link he submits. A bot-submitted Instagram link waits for matching Meta evidence. Saved, watch and bot entries with the same canonical ID share one item.
 ### Watched creator
 
-The Instagram creator associated with a selected reel whose eligible reels are subsequently discovered and ingested by the system.
+An Instagram creator on the approved roster for routine Meta watch scans. A first-seen creator can have a pending backfill request before roster approval.
 Avoid: followed account, subscribed creator.
 ### Acquisition validation gate
 
-The requirement that the chosen credentialless tool chain successfully acquires every reel in the representative test corpus before that acquisition design is accepted.
+The requirement that the intended Meta account and Drive handoff pass all required representative cases, including annotated visual evidence, before live reliance.
 Avoid: best-effort validation.
 ### Actionable outcome
 

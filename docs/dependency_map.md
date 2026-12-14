@@ -2,7 +2,7 @@
 
 **Auto-generated from `docs/ROADMAP.md` by `scripts/gen_dependency_map.py` — do not hand-edit.** Edit `docs/ROADMAP.md` and regenerate.
 
-In-progress highlight: _none — orchestrator idle (`.orchestrator/state.json` present, `in_flight` empty)._
+In-progress (from `.orchestrator/state.json`): 02-acquisition-gate
 
 _Completed tasks are graduated out of `docs/ROADMAP.md` into `docs/PROJECT.md` (RAG product) / `docs/AUTONOMOUS_SYSTEM.md` (orchestrator); registry of record: `.orchestrator/completed_tasks.json` (4 graduated)._
 
@@ -23,34 +23,79 @@ flowchart TD
         Lactive["active<br/>in-flight now (from state.json)"]:::active
     end
 
-    02-acquisition-gate["02-acquisition-gate — Acquisition gate: compare credentialless tools and validate a varied public Reel corpus (DATA-003)<br/>autonomous"]:::held
-    03-selected-intake["03-selected-intake — Telegram-selected URL intake, normalization, durable state and per-Reel response<br/>autonomous"]:::held
-    05-setup-evaluation["05-setup-evaluation — Profile reader, fresh setup inventory, claim extraction and evaluation outcomes<br/>autonomous"]:::held
-    06-safe-experiments["06-safe-experiments — Disposable untrusted-code execution and the privilege-request gate<br/>autonomous"]:::held
-    07-approval-ledger["07-approval-ledger — Approval ledger: privileged-test and bounded integration-plan approvals<br/>autonomous"]:::held
-    08-agent-executor["08-agent-executor — Route approved plans to project and global agents; verify and recover<br/>autonomous"]:::held
-    09-operator-gates["09-operator-gates — Operator gates: provision bot access, answer privileged-test requests, approve real plans<br/>needs-dan"]:::held
-    10-first-value["10-first-value — First value: one real selected Reel end to end, with an approved verified live change<br/>autonomous"]:::held
-    11-profile-tooling["11-profile-tooling — PROJECT-PROFILE.md contract, one-time setup skill, placement guidance, deterministic validation<br/>autonomous"]:::held
-    12-profile-rollout["12-profile-rollout — Roll out the profile setup across Dan's projects<br/>needs-dan"]:::held
-    13-watchlist-ingestion["13-watchlist-ingestion — Watchlist: first-discovery backfill, ~daily new-Reel checks, retry/resume, dedup<br/>autonomous"]:::held
-    14-screening-capacity["14-screening-capacity — Cheap screening, quota-aware budgeting, creator scoring, probation and conditional eviction<br/>autonomous"]:::held
-    15-digest-retention["15-digest-retention — Daily watched-creator digest, per-proposal controls, outcome-tier retention<br/>autonomous"]:::held
-    16-recovery-release["16-recovery-release — Metrics, interrupted-run replay, security regression and operational checks<br/>autonomous"]:::held
+    ITV-IMPL-1["ITV-IMPL-1 — Define the sealed Drive file contract<br/>autonomous"]:::held
+    ITV-IMPL-2["ITV-IMPL-2 — Stage Drive evidence read-only with rclone<br/>autonomous"]:::held
+    ITV-IMPL-3["ITV-IMPL-3 — Make intake and replay atomic in SQLite<br/>autonomous"]:::held
+    ITV-IMPL-4["ITV-IMPL-4 — Block incomplete evidence before shortlisting<br/>autonomous"]:::held
+    ITV-IMPL-5["ITV-IMPL-5 — Wire the dedicated bot to pending and selected intake<br/>autonomous"]:::held
+    ITV-IMPL-6["ITV-IMPL-6 — Add bounded YouTube audio and exact-ID transcript intake<br/>autonomous"]:::held
+    ITV-IMPL-7["ITV-IMPL-7 — Keep deterministic bounded server inventory local<br/>autonomous"]:::held
+    ITV-IMPL-8["ITV-IMPL-8 — Supply project-owned profile bootstrap tooling<br/>autonomous"]:::held
+    ITV-IMPL-9["ITV-IMPL-9 — Build the route-neutral offline evaluation slice<br/>autonomous"]:::held
+    ITV-IMPL-10["ITV-IMPL-10 — Admit only eligible and reserved ITV agent tuples<br/>autonomous"]:::held
+    ITV-IMPL-11["ITV-IMPL-11 — Enforce frozen role qualification and receipt checks<br/>autonomous"]:::held
+    ITV-IMPL-12["ITV-IMPL-12 — Validate versioned executable plans with a fixture planner<br/>autonomous"]:::held
+    ITV-IMPL-13["ITV-IMPL-13 — Qualify the narrow public search and fetch adapter<br/>autonomous"]:::held
+    ITV-IMPL-14["ITV-IMPL-14 — Add receipt-gated zero-spend text routing<br/>autonomous"]:::held
+    ITV-IMPL-15["ITV-IMPL-15 — Run the local screening and research slice<br/>autonomous"]:::held
+    ITV-IMPL-16["ITV-IMPL-16 — Build the scoped Gemini batch export<br/>autonomous"]:::held
+    ITV-IMPL-17["ITV-IMPL-17 — Reconcile Gemini batch results, deadlines and fallback<br/>autonomous"]:::held
+    ITV-IMPL-18["ITV-IMPL-18 — Connect the selected analysis route to setup-aware evaluation<br/>autonomous"]:::held
+    ITV-IMPL-19["ITV-IMPL-19 — Enforce the Claude Code read-only planner boundary<br/>autonomous"]:::held
+    ITV-IMPL-20["ITV-IMPL-20 — Enforce the agy read-only planner boundary<br/>autonomous"]:::held
+    ITV-IMPL-21["ITV-IMPL-21 — Wire shortlist-to-planner and freeze PLAN/REVISE cases<br/>autonomous"]:::held
+    ITV-IMPL-22["ITV-IMPL-22 — Record independent scoped approvals in the dedicated bot<br/>autonomous"]:::held
+    ITV-IMPL-23["ITV-IMPL-23 — Run and capture scoped disposable trials<br/>autonomous"]:::held
+    ITV-IMPL-24["ITV-IMPL-24 — Dispatch approved project and global changes once<br/>autonomous"]:::held
+    ITV-IMPL-25["ITV-IMPL-25 — Verify, roll back and recover an approved integration<br/>autonomous"]:::held
+    ITV-IMPL-26["ITV-IMPL-26 — Prepare and record account and operator readiness gates<br/>needs-dan"]:::held
+    ITV-IMPL-27["ITV-IMPL-27 — Trace the first explicitly approved real improvement<br/>needs-dan"]:::held
+    ITV-IMPL-28["ITV-IMPL-28 — Roll out project-owned profiles after first value<br/>needs-dan"]:::held
+    ITV-IMPL-29["ITV-IMPL-29 — Enable routine watch and bounded creator backfill<br/>autonomous"]:::held
+    ITV-IMPL-30["ITV-IMPL-30 — Apply watch screening, scoring and capacity protection<br/>autonomous"]:::held
+    ITV-IMPL-31["ITV-IMPL-31 — Deliver deduplicated digests and individual results<br/>autonomous"]:::held
+    ITV-IMPL-32["ITV-IMPL-32 — Retain evidence according to outcome tier<br/>autonomous"]:::held
+    ITV-IMPL-33["ITV-IMPL-33 — Qualify release recovery across the ITV workflow<br/>autonomous"]:::held
 
-    02-acquisition-gate --> 03-selected-intake
-    03-selected-intake --> 05-setup-evaluation
-    05-setup-evaluation --> 06-safe-experiments
-    06-safe-experiments --> 07-approval-ledger
-    07-approval-ledger --> 08-agent-executor
-    08-agent-executor --> 09-operator-gates
-    09-operator-gates --> 10-first-value
-    10-first-value --> 11-profile-tooling
-    11-profile-tooling --> 12-profile-rollout
-    10-first-value --> 13-watchlist-ingestion
-    13-watchlist-ingestion --> 14-screening-capacity
-    12-profile-rollout --> 14-screening-capacity
-    13-watchlist-ingestion --> 15-digest-retention
-    14-screening-capacity --> 16-recovery-release
-    15-digest-retention --> 16-recovery-release
+    ITV-IMPL-1 --> ITV-IMPL-2
+    ITV-IMPL-2 --> ITV-IMPL-3
+    ITV-IMPL-3 --> ITV-IMPL-4
+    ITV-IMPL-4 --> ITV-IMPL-5
+    ITV-IMPL-5 --> ITV-IMPL-6
+    ITV-IMPL-6 --> ITV-IMPL-9
+    ITV-IMPL-7 --> ITV-IMPL-9
+    ITV-IMPL-9 --> ITV-IMPL-12
+    ITV-IMPL-11 --> ITV-IMPL-12
+    ITV-IMPL-9 --> ITV-IMPL-13
+    ITV-IMPL-11 --> ITV-IMPL-13
+    ITV-IMPL-9 --> ITV-IMPL-14
+    ITV-IMPL-11 --> ITV-IMPL-14
+    ITV-IMPL-13 --> ITV-IMPL-15
+    ITV-IMPL-14 --> ITV-IMPL-15
+    ITV-IMPL-9 --> ITV-IMPL-16
+    ITV-IMPL-11 --> ITV-IMPL-16
+    ITV-IMPL-16 --> ITV-IMPL-17
+    ITV-IMPL-9 --> ITV-IMPL-18
+    ITV-IMPL-10 --> ITV-IMPL-18
+    ITV-IMPL-11 --> ITV-IMPL-18
+    ITV-IMPL-10 --> ITV-IMPL-19
+    ITV-IMPL-12 --> ITV-IMPL-19
+    ITV-IMPL-10 --> ITV-IMPL-20
+    ITV-IMPL-12 --> ITV-IMPL-20
+    ITV-IMPL-12 --> ITV-IMPL-21
+    ITV-IMPL-18 --> ITV-IMPL-21
+    ITV-IMPL-21 --> ITV-IMPL-22
+    ITV-IMPL-22 --> ITV-IMPL-23
+    ITV-IMPL-23 --> ITV-IMPL-24
+    ITV-IMPL-24 --> ITV-IMPL-25
+    ITV-IMPL-25 --> ITV-IMPL-26
+    ITV-IMPL-8 --> ITV-IMPL-27
+    ITV-IMPL-26 --> ITV-IMPL-27
+    ITV-IMPL-27 --> ITV-IMPL-28
+    ITV-IMPL-27 --> ITV-IMPL-29
+    ITV-IMPL-28 --> ITV-IMPL-30
+    ITV-IMPL-29 --> ITV-IMPL-30
+    ITV-IMPL-30 --> ITV-IMPL-31
+    ITV-IMPL-31 --> ITV-IMPL-32
+    ITV-IMPL-32 --> ITV-IMPL-33
 ```
