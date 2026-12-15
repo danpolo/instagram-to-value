@@ -1,0 +1,5 @@
+{"query": "graphify token savings",
+ "results": [
+  {"url": "https://github.com/example/graphify", "title": "example/graphify", "content": "Knowledge graph for coding agents."},
+  {"url": "https://example.org/rebuttal", "title": "We measured it", "content": "Savings did not reproduce."}],
+ "unresponsive_engines": []}

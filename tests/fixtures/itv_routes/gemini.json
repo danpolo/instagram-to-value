@@ -1,0 +1,3 @@
+{"status": "completed",
+ "usage": {"total_tokens": 120, "total_input_tokens": 100, "total_output_tokens": 20},
+ "steps": [{"type": "thought"}, {"type": "model_output", "content": [{"type": "text", "text": "{\"disposition\": \"defer\", \"reason\": \"unverified\"}"}]}]}
