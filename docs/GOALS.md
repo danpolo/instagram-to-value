@@ -128,7 +128,7 @@ Meta.ai writes Saved, watch and backfill reports to private Drive. ITV takes val
 - Given: all watched creators are below 20 resolved items and operational budgets are full
 - When: a new creator is registered
 - Then: the creator is recorded as pending, backfill is deferred, and no probation-protected creator is evicted or budget exceeded
-- Criteria: AC-10, AC-11, AC-16, AC-21
+- Criteria: AC-10, AC-11, AC-16
 - Operator checks: none
 
 
@@ -443,7 +443,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 ### AC-21 — Cap deep research on large listicles
 
 - Goals: G2, G6
-- Scenarios: S-1, S-6
+- Scenarios: S-1
 - Given: A post naming more than five new or untried entities, some already owned or audited.
 - When: ITV registers and audits the post.
 - Then: Every named entity is registered, known ones are marked at once, at most five new ones are researched and Dan gets a compact list to pick more.

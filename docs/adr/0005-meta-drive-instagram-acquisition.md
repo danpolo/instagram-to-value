@@ -6,4 +6,4 @@ Dan selected native Meta.ai acquisition in charter §10.6. The initial hourly Sa
 
 ITV reads the inbox through pinned rclone with a dedicated read-only Drive scope. Meta.ai owns Instagram access and extraction. ITV holds no Instagram credentials or sessions. Any future authorized Drive publication requires a separately scoped writer.
 
-[ADR 0006](0006-pointer-first-workflow-registry.md) and [PLAN revision 7](../PLAN.md) define the Google Doc text contract, downstream processing and account qualification. Charter §1.3a requires Dan's plan approval before implementation.
+[ADR 0006](0006-pointer-first-workflow-registry.md) and [PLAN revision 7](../PLAN.md) define the Google Doc text contract, downstream processing and account qualification. Dan approved PLAN revision 7 for implementation in charter §10.8 (2026-12-15).

@@ -1,5 +1,7 @@
 # Credentialless Instagram acquisition and validation
 
+**Status** — Superseded by [ADR 0005](0005-meta-drive-instagram-acquisition.md) (2026-12-14).
+
 
 A previous Reel-ingestion implementation depended on a logged-in browser session from a spare Instagram account, which was blocked. To avoid repeating that failure, the new system will acquire selected Reels and watched-creator content without any Instagram account, login, authenticated cookies, or user session. It will use existing, proven tools: free credentialless providers or self-hosted open-source components, with no required paid service. Instagram Saved collections are not an automated intake mechanism. This boundary does not imply access to private content.
 

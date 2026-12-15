@@ -533,7 +533,7 @@ criteria:
 evidence: >-
   Overlap, capacity, quota, retention and digest tests pass with the routine entry point still disabled.
 notes: >-
-  After Gate 0 (also held until op-2 to enable). Full brief: orchestration draft ITV-IMPL-14.md. PLAN § Drive intake step 2 and release gate 5.
+  After Gate 0 (also held until OP-2 to enable). Full brief: orchestration draft ITV-IMPL-14.md. PLAN § Drive intake step 2 and release gate 5.
 verifications:
 - id: ITV-14-focused
   kind: auto
