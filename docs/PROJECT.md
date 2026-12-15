@@ -6,10 +6,10 @@ Dan reviews each selected post's outcome and authorizes exact changes through th
 
 ## Source documents
 
-- [PLAN revision 6](PLAN.md) defines design and release gates. [GOALS](GOALS.md) defines acceptance, including the 15 real-post qualification and live operator checks.
-- [ROADMAP](ROADMAP.md) lists the nine held implementation lanes. [UPCOMING](UPCOMING.md) and the [dependency map](dependency_map.md) are generated from the roadmap.
+- [PLAN revision 7](PLAN.md) defines design and release gates. [GOALS](GOALS.md) defines acceptance, including the 15 real-post qualification and live operator checks.
+- [ROADMAP](ROADMAP.md) lists Gate 0 and the fourteen implementation lanes (held from Maestro, run as orchestrator lanes). [UPCOMING](UPCOMING.md) and the [dependency map](dependency_map.md) are generated from the roadmap.
 - [CONTEXT](../CONTEXT.md) defines the terms. [DECISIONS](DECISIONS.md) and [ADR 0006](adr/0006-pointer-first-workflow-registry.md) record the current decisions.
-- The [original project brief](../PROJECT-BRIEF.md) and [prior implementation](../README.md) document earlier work. The existing pytest adapter checks that implementation for regressions. Revision 6 acceptance also requires the new lane tests and operator evidence.
+- The [original project brief](../PROJECT-BRIEF.md) and [prior implementation](../README.md) document earlier work. The existing pytest adapter checks that implementation for regressions. Revision 7 acceptance also requires the new lane tests and operator evidence.
 
 ## Glossary
 

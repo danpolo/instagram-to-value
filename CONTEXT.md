@@ -1,6 +1,6 @@
 # Instagram to Value — Context
 
-Meta.ai extracts pointers from Dan's Instagram Saved posts and watched creators into private Google Drive. ITV reads the exports, resolves pointers into shared Tool/Idea Registry records, and uses public sources and a local workflow profile to evaluate them. Dan approves changes and closes trials through the dedicated ITV Telegram bot. [PLAN revision 6](docs/PLAN.md) and [ADR 0006](docs/adr/0006-pointer-first-workflow-registry.md).
+Meta.ai extracts pointers from Dan's Instagram Saved posts and watched creators into private Google Drive. ITV reads the exports, resolves pointers into shared Tool/Idea Registry records, and uses public sources and a local workflow profile to evaluate them. Dan approves changes and closes trials through the dedicated ITV Telegram bot. [PLAN revision 7](docs/PLAN.md) and [ADR 0006](docs/adr/0006-pointer-first-workflow-registry.md).
 
 ## Terms
 
@@ -14,11 +14,11 @@ A concrete searchable tool, repository or technique, or a self-contained prompt 
 
 ### Tool/Idea Registry
 
-The local SQLite record of canonical tools, techniques and prompts/rules, their aliases, source posts, claims, counter-claims and outcomes. A listicle can link to several entities and repeats can link to one entity. Lifecycle (Untried, Tried, Adopted, Rejected) describes actual use or an explicit decision. Advisory dispositions such as compare, shortlist, no action and unresolved describe the current evaluation.
+The local SQLite record of canonical tools, techniques and prompts/rules, their aliases, source posts, claims, counter-claims and outcomes. Version 1 merges only exact canonical repo/URL or normalized-name matches and asks in Telegram about ambiguous pairs. A listicle can link to several entities and repeats can link to one entity. Lifecycle (Untried, Tried, Adopted, Rejected) describes actual use or an explicit decision. Advisory dispositions such as compare, shortlist, no action and unresolved describe the current evaluation.
 
 ### Watched creator
 
-An Instagram creator on the approved roster for the Meta watch task. A first-seen creator request records a candidate for backfill. Routine watch and backfill start after first value.
+An Instagram creator on the approved roster for the Meta watch task. The roster is a control file under `ITV/control/` that Dan maintains; ITV only reads Drive and queues additions or removals for him. A first-seen creator request records a candidate for backfill and never adds them to the roster. Routine watch and backfill start after first value.
 
 ### Workflow profile
 
@@ -30,7 +30,15 @@ A skeptical check of public claims against primary sources, Dan's existing workf
 
 ### Passive trial
 
-An approved, reversible change observed during ordinary work for a fixed period or a bounded number of comparable sessions. ITV records available baseline and observed evidence, then sends a Keep/Revert check-in. Verified Keep records Adopted. Revert restores the approved baseline and records the verified outcome.
+An approved, reversible change observed during ordinary work for an explicit count N of comparable real sessions, never a calendar or time window. ITV records available baseline and observed evidence, then sends a Keep/Revert check-in. Verified Keep records Adopted. Revert restores the approved baseline and records the verified outcome.
+
+### Gate 0
+
+The live Meta.ai scheduled smoke test (OP-4a) that fixes the Drive folder layout, Doc behavior and parser rules before the poller and parser are written.
+
+### Listicle cap
+
+At most five new or untried entities from one post get automatic deep research. All named entities are registered and Dan picks further audits.
 
 ### First value
 

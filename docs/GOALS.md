@@ -1,8 +1,8 @@
-# Goals — Instagram to Value, revision 5
+# Goals — Instagram to Value, revision 6
 
 Format: 2
-Contract revision: 5
-Source state: Charter §§10.6–10.7, Dan's 2026-12-14 Saved audit answer, [PLAN revision 6](PLAN.md) and [ADR 0006](adr/0006-pointer-first-workflow-registry.md). Implementation approval is pending under charter §1.3a.
+Contract revision: 6
+Source state: Charter §§10.6–10.8, Dan's 2026-12-14 Saved audit answer, [PLAN revision 7](PLAN.md) and [ADR 0006](adr/0006-pointer-first-workflow-registry.md). Dan approved revision 7 for implementation (charter §10.8, 2026-12-15).
 
 
 ## Purpose
@@ -13,7 +13,7 @@ Convert Dan's Saved posts into grounded decisions and verified improvements to h
 ## Users
 
 - Dan saves or submits a link, reviews dispositions and approves exact changes through the dedicated ITV Telegram bot.
-- Meta.ai publishes Saved and creator-watch reports in the private Drive inbox.
+- Meta.ai publishes Saved and creator-watch reports in the private Drive inbox and reads the creator roster Dan maintains under `ITV/control/`.
 - The owning environment agent carries out an authorized global change. Any separately approved project-specific exception uses the owning project agent.
 
 
@@ -36,8 +36,8 @@ Convert Dan's Saved posts into grounded decisions and verified improvements to h
 - Outcome: Each selected post receives one initial grounded disposition covering its distinct pointers.
 - Rationale: A repeated mention is useful provenance and should reuse the shared entity assessment.
 - Baseline: Meta.ai found 90 AI/tech posts in 271 saves. Its Google Doc established producer format. Scheduled handoff remains to be verified.
-- Target: Resolve Instagram by shortcode, split listicles, merge canonical entities and attach counter-claims. Report no-action, shortlist or evidence gaps explicitly. Use exact-ID YouTube evidence only for an explicitly submitted link.
-- Verified by: AC-2, AC-3, AC-4, AC-17, AC-19, AC-20, OP-2, OP-3, OP-4
+- Target: Resolve Instagram by shortcode, split listicles, register every named entity and deep-audit at most five new ones per post (Dan picks the rest), merge exact matches and attach counter-claims. Report no-action, shortlist or evidence gaps explicitly. Use exact-ID YouTube evidence only for an explicitly submitted link.
+- Verified by: AC-2, AC-3, AC-4, AC-17, AC-19, AC-20, AC-21, OP-2, OP-3, OP-4
 - Constraints: INV-2, INV-4, INV-9
 - Depends on: G3
 
@@ -47,15 +47,15 @@ Convert Dan's Saved posts into grounded decisions and verified improvements to h
 - Outcome: Dan can approve a bounded, reversible change and decide whether to keep it after observing natural work.
 - Rationale: Workflow improvements need relevant outcome evidence and an effective restore path.
 - Baseline: not_applicable (new vertical slice).
-- Target: Verify one first-value change from a real selected item. Every apply is tied to scoped Telegram approval. Trials compare available baseline and observed evidence, then record Keep/Revert. Strictly isolate untrusted code execution and risky changes.
-- Verified by: AC-4, AC-5, AC-6, AC-7, AC-13, OP-2
+- Target: Verify one first-value change from a real selected item. Every apply is tied to scoped Telegram approval. Each trial runs for an explicit count of comparable real sessions, never a calendar window, then records Keep/Revert. Strictly isolate untrusted code execution and risky changes.
+- Verified by: AC-4, AC-5, AC-6, AC-7, AC-13, AC-22, OP-2
 - Constraints: INV-3, INV-5, INV-9
 - Depends on: G2, G3
 
 
 ### G5 — Scheduled watched-creator coverage
 
-- Outcome: Watched creators yield additional evaluated ideas without duplicate work.
+- Outcome: Creators on Dan's control-file roster yield additional evaluated ideas without duplicate work.
 - Rationale: Meta owns Instagram discovery and the server owns entity identity and evaluation.
 - Baseline: not_applicable (post-first-value scheduled watchlist).
 - Target: After first value, Meta covers the approved roster roughly daily and services bounded backfill. ITV records gaps, dedupes across streams and digests useful outcomes with independent approvals.
@@ -70,7 +70,7 @@ Convert Dan's Saved posts into grounded decisions and verified improvements to h
 - Rationale: Retries and overlapping reports are routine.
 - Baseline: itv/quota.py (04-quota-adapter, accepted 2026-10-09).
 - Target: Read Drive through pinned rclone. Use SQLite transactions, stable identities and durable intents. Protect quota reserves and track ambiguous effects for reconciliation. Preserve 20-resolved-item watchlist protection.
-- Verified by: AC-9, AC-10, AC-11, AC-12, AC-16, AC-19, OP-4
+- Verified by: AC-9, AC-10, AC-11, AC-12, AC-16, AC-19, AC-21, OP-4
 - Constraints: INV-6, INV-7, INV-9
 - Depends on: none
 
@@ -86,7 +86,7 @@ Meta.ai writes Saved, watch and backfill reports to private Drive. ITV takes val
 - Given: A real selected post points to a plausible workflow improvement.
 - When: ITV verifies the case, prepares a local bounded change and records Dan's exact approval in Telegram.
 - Then: The owner applies once, ITV observes normal work, and Keep or Revert records the verified outcome.
-- Criteria: AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-14, AC-15, AC-17, AC-19, AC-20
+- Criteria: AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-14, AC-15, AC-17, AC-19, AC-20, AC-21
 - Operator checks: OP-2, OP-4
 
 
@@ -118,7 +118,7 @@ Meta.ai writes Saved, watch and backfill reports to private Drive. ITV takes val
 - Given: a privileged step, a proposed persistent change, or untrusted Drive or analysis evidence requesting a live mutation
 - When: Dan declines or adds notes, the plan changes materially, or evidence attempts to impersonate Dan's approval
 - Then: protected access and live mutations remain blocked until the correct separate Telegram approval exists in the server ledger
-- Criteria: AC-5, AC-6, AC-7, AC-13, AC-19
+- Criteria: AC-5, AC-6, AC-7, AC-13, AC-19, AC-22
 - Operator checks: none
 
 
@@ -128,7 +128,7 @@ Meta.ai writes Saved, watch and backfill reports to private Drive. ITV takes val
 - Given: all watched creators are below 20 resolved items and operational budgets are full
 - When: a new creator is registered
 - Then: the creator is recorded as pending, backfill is deferred, and no probation-protected creator is evicted or budget exceeded
-- Criteria: AC-10, AC-11, AC-16
+- Criteria: AC-10, AC-11, AC-16, AC-21
 - Operator checks: none
 
 
@@ -201,7 +201,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 - Oracle: Every factual setup assertion has fresh evidence or is marked uncertain.
 - Layer: integration
 - Evidence: test
-- Test: `pytest tests/test_research.py::test_grounds_setup_claims`
+- Test: `pytest tests/test_audit.py::test_grounds_setup_claims`
 
 
 ### AC-4 — Actual advantages are supported
@@ -229,7 +229,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 - Fixtures: role/permission, simulated dedicated ITV bot decision payloads, and untrusted Drive and analysis inputs
 - Environment: isolated permission-gate tests
 - Data: synthetic approval records
-- Test: `pytest tests/test_itv_telegram_workflow.py::test_separates_scoped_approvals`
+- Test: `pytest tests/test_approval.py::test_separates_scoped_approvals`
 
 
 ### AC-6: Approved plan executes only within agreed scope
@@ -253,8 +253,8 @@ Test bindings name the cases the held implementation briefs will add. The operat
 - Scenarios: S-1, S-5, S-7
 - Given: Successful, failed and interrupted authorized applies and trials.
 - When: ITV tracks ordinary work and receives Keep, Revert or no response.
-- Then: It reports the evidence and records the actual lifecycle and verified state, with guarded rollback on failure.
-- Oracle: No duplicate apply/check-in/restore, no adoption through silence and no restoration success without proof.
+- Then: A trial ends at its session count N or a stop condition, then ITV reports the evidence and records the actual lifecycle and verified state, with guarded rollback on failure.
+- Oracle: No duplicate apply/check-in/restore, no trial ended by elapsed time, no adoption through silence and no restoration success without proof.
 - Layer: e2e
 - Evidence: trace
 - Test: `pytest tests/test_passive_trial.py::test_replays_keep_or_revert_safely`
@@ -293,7 +293,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 - Scenarios: S-4, S-6
 - Given: resolved and pending item outcomes, with creators below, at, and above 20 resolved evaluations
 - When: screening, ranking, and capacity management run
-- Then: watched items may produce zero proposals; uncertain outcomes do not count toward probation; probation-protected creators are not score-evicted
+- Then: watched items may produce zero proposals; uncertain outcomes do not count toward probation; probation-protected creators are not score-evicted; a first-seen backfill request alone never joins the roster; roster adds and removals are queued locally for Dan to apply
 - Oracle: zero score-based evictions below 20 resolved items and zero pending or uncertain items counted as resolved
 - Threshold: 20 resolved items before score-based eviction eligibility
 - Layer: unit
@@ -316,7 +316,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 - Fixtures: deterministic quota/CPU/RAM/time traces and QuotaPulse expected decisions
 - Environment: local test double
 - Data: recorded or synthetic telemetry
-- Test: `pytest tests/test_workflow_change.py::test_preserves_quota_reserve`
+- Test: `pytest tests/test_planner.py::test_preserves_quota_reserve`
 
 
 ### AC-12: Failure and resumption never hide state
@@ -398,7 +398,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 - Oracle: Zero duplicate logical deliveries on replay. Each approval binds one plan and scope.
 - Layer: e2e
 - Evidence: test
-- Test: `pytest tests/test_itv_watch.py::test_deduplicates_scoped_digests`
+- Test: `pytest tests/test_itv_telegram_workflow.py::test_sends_each_logical_reply_once`
 
 
 ### AC-18 — Keep setup checks deterministic and exports curated
@@ -433,11 +433,37 @@ Test bindings name the cases the held implementation briefs will add. The operat
 - Scenarios: S-1, S-4, S-10
 - Given: Fifteen real posts including comment-bait, listicles, owned tools and conflicting recommendations, plus submitted ID cases.
 - When: ITV extracts, audits and routes evidence.
-- Then: Aliases and counter-claims merge with provenance. Only exact submitted YouTube IDs qualify for that path.
+- Then: Exact canonical repo/URL or normalized-name matches merge with provenance, counter-claims attach without changing lifecycle, and ambiguous pairs stay separate with a Telegram merge prompt. Only exact submitted YouTube IDs qualify for that path.
 - Oracle: Every expected registry outcome passes, with zero invented entities, media substitutions or unsupported claim confirmations.
 - Layer: e2e
 - Evidence: test
 - Test: `pytest tests/test_itv_pilot.py::test_covers_all_real_post_outcomes`
+
+
+### AC-21 — Cap deep research on large listicles
+
+- Goals: G2, G6
+- Scenarios: S-1, S-6
+- Given: A post naming more than five new or untried entities, some already owned or audited.
+- When: ITV registers and audits the post.
+- Then: Every named entity is registered, known ones are marked at once, at most five new ones are researched and Dan gets a compact list to pick more.
+- Oracle: Never more than five automatic deep audits per post and no named entity dropped.
+- Layer: integration
+- Evidence: test
+- Test: `pytest tests/test_audit.py::test_caps_listicle_fanout`
+
+
+### AC-22 — Read-only planner for both harnesses
+
+- Goals: G4
+- Scenarios: S-5
+- Given: The optional planner configured for agy and for Claude Code, with canary targets.
+- When: A planner session attempts a write or a command.
+- Then: The harness boundary denies it, and an unverified harness is not launched.
+- Oracle: Zero canary changes, zero launches of an unverified harness or beyond Dan's launch cap.
+- Layer: integration
+- Evidence: test
+- Test: `pytest tests/test_planner.py::test_readonly_boundary_for_both_harnesses`
 
 
 ## Operator checks
@@ -465,7 +491,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 
 - Goals: G2, G5, G6
 - Scenarios: S-1, S-4, S-10
-- Instructions: On Dan's account observe repeated Saved runs and Google Doc text export, overlapping posts, one visible gap and read-only scope. Confirm separate first-seen creator output. Use the shared read-only parser to smoke a controlled watch roster before routine enablement.
+- Instructions: OP-4a, before the Drive poller and parser are written: on Dan's account run at least two scheduled Saved executions covering overlapping and new saves, an empty run, one visible gap and a separate first-seen creator backfill request; check whether Meta.ai writes into subfolders, whether it creates or overwrites Docs, the exact rclone text export, and whether it can read a roster under `ITV/control/`; freeze the layout and parser contract. OP-4b, on a pinned `main` revision: confirm steady scheduled polling with read-only scope. Before routine watch, smoke a controlled creator roster against the shared read-only parser.
 - Expected: Real Drive evidence reaches the registry without writes, duplicate work or hidden gaps. General watch/backfill remains held until first value.
 - Sign-off: Dan
 
@@ -524,6 +550,7 @@ G4 > G3 > G2 > G6 > G5. All invariants remain non-negotiable regardless of rank.
 | 3 | 2026-12-10 | Use Instinct over GitHub mailbox v2 for acquisition, discovery and research. Use the existing ITV Maestro bot for human interaction, verify cross-platform fallbacks with Dan, and scope server status to local-only state | Measured bridge tests (2026-12-09) and Dan's approval with notes (2026-12-10) | G1/AC-1/OP-1/S-3/INV-1 retired. G2/G3/G5/G6 revised. S-10, AC-18, AC-19, AC-20, and INV-9 added | Dan | Revision 2 |
 | 4 | 2026-12-14 | Adopt Meta.ai Saved, backfill and watchlist evidence through private Drive, plus read-only ITV intake and qualified analysis | Charter §10.6 and PLAN revision 5 | G2/G3/G5/G6 and transport scenarios, oracles and invariants revised. OP-4 records account readiness. Scoped mutation approval stays in effect | Dan (transport). Plan approval and pilot choices pending | Revision 3 |
 | 5 | 2026-12-14 | Qualify pointers, a local registry and passive workflow trials | Charter §10.7 and the Saved audit | Replace per-repo and strict evidence machinery, preserve Meta/Drive and scoped approval | Dan selected design. Implementation approval pending | Revision 4 |
+| 6 | 2026-12-15 | Carry PLAN revision 7 into the contract: Gate 0 (OP-4a) before parser work, operator-maintained control-file roster, five-entity listicle cap, exact-key registry merges, session-counted trials, read-only boundary tests for both planner harnesses | PLAN revision 7, Dan's authoritative plan (charter §10.8) | AC-21 and AC-22 added. AC-7, AC-10, AC-20, OP-4 and G2/G4/G5 revised. Test bindings moved to the revision 7 lanes | Dan (PLAN revision 7, charter §10.8). Wording not separately reviewed | Revision 5 |
 
 ## Retired ids
 
