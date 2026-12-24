@@ -13,7 +13,8 @@ buttons. Keep the legacy `scripts/telegram_bot.py` stopped, because one bot toke
 consumer.
 
 Other commands: `check` (what is still missing before the first pass, read-only; see Setup),
-`status` (every selected post with its disposition or why it waits),
+`status` (every selected post with its disposition or why it waits, and what failed),
+`retry` (try again what was given up after repeated failures),
 `observe FILE...` (session records by hand, for open trials), `canary claude|agy` (planner read-only
 check).
 
@@ -45,6 +46,23 @@ usable quota, the pass tells you, at most once a day, and exits 1. Backlog posts
 
 A pass is safe to repeat. A second pass started while one runs does nothing. A failed step is sent
 to you once in Telegram, and again only if it fails after it has worked in between; the pass exits 1. Watchlist posts are stored but not processed.
+
+## When something goes wrong
+
+One post, tool, pick or proposal that raises an unexpected error costs only itself: the pass goes on
+with the next. The log shows `FAILED <item>:` with the error's type and place, never its message, and
+`status` lists it. After 3 failed tries it is left alone and you are told once. `itv_pilot.py retry`
+clears the counts, so the next pass tries everything again; it does nothing while a pass runs. A post
+that changes in a report, or a new audit of an entry, also starts its own count again.
+
+A pass ends itself after 45 minutes (`run --time-limit MINUTES`), which frees the lock. The log then
+shows `Timeout` and where the pass was. The next pass says in the log, in Telegram and in `status`
+that the last one did not finish, and counts a failed try for what it was working on. `status` also
+says so while a pass is running. The cron line adds an outer limit for a process that cannot end
+itself.
+
+A repository found by searching for a tool's name, which no saved post links, can still be
+shortlisted. Its card says so in the first risk line: check that it is the one you meant.
 
 ## Notes on a card
 
@@ -228,7 +246,7 @@ cd ~/.local/share/itv-release && ~/projects/instagram-to-value/.venv/bin/python 
 Then hourly with `crontab -e`:
 
 ```cron
-15 * * * * /usr/bin/tmux new-window -d -t agents -n 'cron-itv-pilot' 'cd ~/.local/share/itv-release && ~/projects/instagram-to-value/.venv/bin/python scripts/itv_pilot.py run 2>&1 | tee -a ~/.local/share/instagram-to-value/pilot.log'
+15 * * * * /usr/bin/tmux new-window -d -t agents -n 'cron-itv-pilot' 'cd ~/.local/share/itv-release && timeout -v --kill-after=1m 50m ~/projects/instagram-to-value/.venv/bin/python scripts/itv_pilot.py run 2>&1 | tee -a ~/.local/share/instagram-to-value/pilot.log'
 ```
 
 A repository that could not be fetched waits 2, 4, 8, 16 and then 24 hours between tries, so it does

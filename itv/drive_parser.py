@@ -63,7 +63,7 @@ def _starts_entry(lines, index, ordinal, block):
     """Is the numbered line a new entry, rather than a list inside a multiline field?"""
     if block is None:
         return True
-    following = next((line for line in lines[index + 1:] if line.strip()), "")
+    following = next((lines[i] for i in range(index + 1, len(lines)) if lines[i].strip()), "")
     key = _KEY.fullmatch(following)
     if key and key[1] in _FIELDS:
         return True

@@ -285,7 +285,9 @@ class _Poll:
         key = f"silence:{stream}"
         state = self.registry.get_state(NAMESPACE, key) or {"since": self.now, "latest": None}
         seen = [utc_iso(e.revision) for e in (entries or {}).values()]
-        state["latest"] = max(filter(None, [state["latest"], *seen]), default=None)
+        # A time ahead of now (a wrong clock) would keep the alarm quiet until then.
+        state["latest"] = max((t for t in [state["latest"], *seen] if t and t <= self.now),
+                              default=None)
         reference = state["latest"] or state["since"]
         silent_for = datetime.fromisoformat(self.now) - datetime.fromisoformat(reference)
         alarm = (silent_for > timedelta(hours=self.config.silence_hours)

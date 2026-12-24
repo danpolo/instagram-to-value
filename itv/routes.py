@@ -15,6 +15,7 @@ Every call is charged to the ledger before it is sent, so a timeout or lost repl
 counts. The hosted model gets no tools; the only thing written locally is the ledger.
 Fetched pages, search results and model output are untrusted evidence for the caller.
 """
+import codecs
 import fcntl
 import http.client
 import ipaddress
@@ -46,6 +47,12 @@ ALLOWED_MODELS = {
 OPENROUTER_FREE_REQUESTS_PER_DAY = 50
 TAVILY_FREE_CREDITS_PER_MONTH = 1000
 
+_CHARSETS = frozenset(codecs.lookup(name).name for name in (
+    "utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "utf-32", "utf-32-le", "utf-32-be",
+    "ascii", *(f"iso-8859-{n}" for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16)),
+    *(f"cp125{n}" for n in range(9)), "cp874", "cp850", "cp866", "koi8-r", "koi8-u", "mac-roman",
+    "shift_jis", "cp932", "euc-jp", "iso2022_jp", "euc-kr", "cp949", "gbk", "gb2312", "gb18030",
+    "big5", "big5hkscs", "cp950", "tis-620"))
 _TEXT_TYPES = ("text/", "application/json", "application/xhtml+xml", "application/xml")
 _REDIRECTS = (301, 302, 303, 307, 308)
 _USER_AGENT = "itv-routes/1"
@@ -450,9 +457,11 @@ class Routes:
             raise _Failed("not_text")
         charset = parameters.partition("charset=")[2].split(";")[0].strip(' "') or "utf-8"
         try:
-            text = response.body.decode(charset, "replace")
-        except LookupError:
-            text = response.body.decode("utf-8", "replace")
+            charset = codecs.lookup(charset).name
+        except (LookupError, ValueError):
+            charset = "utf-8"
+        # The server names the decoder: only ordinary text encodings are taken from it.
+        text = response.body.decode(charset if charset in _CHARSETS else "utf-8", "replace")
         return {"route": route, "url": url, "content_type": content_type, "text": text}
 
     def _direct(self, url, ip):
@@ -468,7 +477,11 @@ class Routes:
             location = response.headers.get("location")
             if not location:
                 raise _Failed(f"http_{response.status}")
-            url, ip = public_target(urljoin(url, location), self.resolve)
+            try:
+                url = urljoin(url, location)
+            except ValueError:
+                raise UnsafeURL("unparseable URL") from None
+            url, ip = public_target(url, self.resolve)
         raise _Failed("too_many_redirects")
 
     def _jina(self, url):

@@ -5,9 +5,13 @@ trials (PLAN rev 7 § Runtime entry points). Operator steps: docs/itv-pilot.md.
     itv_pilot.py run [--max-posts N]     # one pass, for cron; a second pass at once does nothing
     itv_pilot.py bot                     # the one Telegram consumer, with every lane's buttons
     itv_pilot.py status                  # every selected post: its disposition or why it waits
+    itv_pilot.py retry                   # try again what was given up after repeated failures
     itv_pilot.py check                   # what is still missing before the first pass (read-only)
     itv_pilot.py observe FILE...         # session metadata (JSON) into the open trials, by hand
     itv_pilot.py canary claude|agy       # the planner's live read-only check (one model launch)
+
+One post, tool or pick that raises an unexpected error costs only itself (itv/failures.py), and a
+pass ends itself after PASS_MINUTES.
 
 A pass is, in order: read and store new reports; refresh the workflow profile; apply what Dan
 approved; read the finished sessions in the harness logs into the open trials (metadata only); carry
@@ -21,12 +25,14 @@ fails again after it has worked. Posts he waits for that are held for want of qu
 count as a failed step, told at most once a day.
 """
 import argparse
+import faulthandler
 import fcntl
 import json
 import os
 import sys
 import time
 import traceback
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -36,8 +42,9 @@ _HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(_HERE.parent), str(_HERE)]
 
 import itv_bot  # noqa: E402
-from itv import (approval, audit, drive_intake, intake, passive_trial, planner,  # noqa: E402
-                 pointers, proposal, session_records, workflow_change, workflow_profile as wp)
+from itv import (approval, audit, drive_intake, failures, intake, passive_trial,  # noqa: E402
+                 planner, pointers, proposal, session_records, workflow_change,
+                 workflow_profile as wp)
 from itv.change_plan import EVALUATION  # noqa: E402
 from itv.quota import MANUAL, WATCH, Job, schedule  # noqa: E402
 from itv.records import EntityType, Lifecycle, ParsedEntry, utc_iso  # noqa: E402
@@ -51,9 +58,35 @@ DEFAULT_DATA_DIR = itv_bot.DEFAULT_DB.parent       # the bot, the pilot and the 
 NAMESPACE = "pilot"
 MAX_POSTS = 20                  # research jobs per pass; the rest follow on the next
 PROPOSAL_ATTEMPTS = 3           # repositories looked up per pass (GitHub allows 60 calls an hour)
+PASS_MINUTES = 45               # an hourly pass still running then is stuck: it ends itself
+_KIND = {"post": "", "entity": "Researching ", "pick": "Your pick ",
+         "proposal": "Preparing a change for "}
 _OPEN = ("pending", "in_flight", "uncertain")
 _CLOCK = "%H:%M:%S"
 _ISRAEL = ZoneInfo("Asia/Jerusalem")
+
+
+@contextmanager
+def time_limit(minutes):
+    """End the process after `minutes`, whatever it is doing, so its lock is freed. A C thread of
+    the interpreter does it, so a stuck pattern or library call ends too; it prints where it was
+    (file names and lines, never a value). What it was working on is charged a try next pass."""
+    faulthandler.dump_traceback_later(minutes * 60, exit=True, file=sys.__stderr__)
+    try:
+        yield
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+
+
+def _israel(stamp):
+    return f"{datetime.fromisoformat(stamp).astimezone(_ISRAEL):%Y-%m-%d %H:%M} Israel time"
+
+
+def _failed(found):
+    """"failed 3 times (KeyError at a.py:1)" """
+    times = f"{found['tries']} time{'' if found['tries'] == 1 else 's'}"
+    where = f" at {found['where']}" if found["where"] else ""
+    return f"failed {times} ({found['error']}{where})"
 
 
 def callbacks():
@@ -154,6 +187,30 @@ class Pass:
 
     def wait(self, post_id, reason):
         self.registry.set_state(NAMESPACE, f"waiting:{post_id}", reason)
+
+    # --- bad items and unfinished passes -----------------------------------------------------
+
+    def begin(self):
+        """Say that the last pass did not finish, and charge what it was working on."""
+        since = self.registry.get_state(NAMESPACE, "running")
+        self.registry.set_state(NAMESPACE, "unfinished", since)
+        if since:
+            print(f"the pass started {_israel(since)} did not finish", flush=True)
+            self.tell(f"unfinished:{since}",
+                      f"The pilot pass started {_israel(since)} did not finish: its time limit "
+                      "ended it, or it was stopped. See the pilot log.")
+        for item in failures.interrupted(self.registry, now=self.now()):
+            kind, _, rest = item.partition(":")
+            if kind == "post":
+                self._tried(int(rest))          # behind the others, so they are not held up
+        self.registry.set_state(NAMESPACE, "running", utc_iso(self.now()))
+
+    def tell_given_up(self):
+        for item, found in failures.recorded(self.registry):
+            if found["tries"] >= failures.MAX_TRIES:
+                self.tell(f"gave_up:{item}:{found['at']}",
+                          f"{_KIND[item.partition(':')[0]]}{found['what']} {_failed(found)} and "
+                          "is not tried again by itself. `itv_pilot.py retry` tries it again.")
 
     # --- intake ------------------------------------------------------------------------------
 
@@ -315,6 +372,8 @@ class Pass:
             if post["disposition"] and self.registry.get_state(NAMESPACE,
                                                               f"done:{evidence['id']}"):
                 continue
+            if failures.given_up(self.registry, f"post:{post['id']}", str(evidence["id"])):
+                continue
             backlog = bool(self.backlog_until and not post["submitted"]
                            and post["selected_at"] <= self.backlog_until)
             jobs[f"post:{post['id']}"] = (Job(f"post:{post['id']}", WATCH if backlog else MANUAL),
@@ -370,9 +429,11 @@ class Pass:
             try:
                 if blocked:
                     raise RouteDeferred({})
-                pointers.register(self.registry, ParsedEntry(**evidence["fields"]),
-                                  post_id=post_id, evidence_id=evidence["id"],
-                                  complete=self.routes.complete, known=known)
+                with failures.working(self.registry, f"post:{post_id}", what=url,
+                                      version=str(evidence["id"])):
+                    pointers.register(self.registry, ParsedEntry(**evidence["fields"]),
+                                      post_id=post_id, evidence_id=evidence["id"],
+                                      complete=self.routes.complete, known=known)
                 ready.append((post_id, evidence["id"]))
             except RouteDeferred as deferred:
                 if deferred.post_caused:    # this post's own doing: the next one is still read
@@ -392,14 +453,22 @@ class Pass:
                           "Research is waiting: no model route is available. It is retried on "
                           "every pass; check the API keys and limits if this repeats.")
             except Exception as error:
-                self._post_failed(post_id, url, error)
+                self._post_failed(post_id, evidence["id"], url, error)
             progress.step(f"read {url}")
         for post_id, evidence_id in ready:
             url = self.registry.get_post(post_id)["canonical_url"]
             try:
-                result = audit.audit_post(self.registry, post_id, routes=self.routes,
-                                          profile_text=text, now=self.now(), home=self.home)
-                if result.deferred:
+                with failures.working(self.registry, f"post:{post_id}", what=url,
+                                      version=str(evidence_id)):
+                    result = audit.audit_post(self.registry, post_id, routes=self.routes,
+                                              profile_text=text, now=self.now(), home=self.home)
+                if result.failed:       # each is already counted and in the log
+                    self._tried(post_id)
+                    self.wait(post_id, "a tool in it failed; it is tried again")
+                    self.report(f"post:{post_id}", "tool",
+                                f"{url}: a tool in it could not be researched because of an "
+                                "unexpected error. It is tried again; `status` shows it.")
+                elif result.deferred:
                     self._tried(post_id)
                     self.wait(post_id, "search, fetch or model capacity")
                     self.tell(f"capacity:{self.now():%Y-%m-%d}",
@@ -408,9 +477,10 @@ class Pass:
                 else:
                     self.registry.set_state(NAMESPACE, f"done:{evidence_id}", True)
                     self.registry.set_state(NAMESPACE, f"tried:{post_id}", None)
+                    failures.clear(self.registry, f"post:{post_id}")
                     self.worked(f"post:{post_id}")
             except Exception as error:
-                self._post_failed(post_id, url, error)
+                self._post_failed(post_id, evidence_id, url, error)
             progress.step(f"audit {url}")
         if any(d.job.id == "picks" for d in run):
             self._picks(text)
@@ -467,22 +537,32 @@ class Pass:
         self.registry.set_state(NAMESPACE, f"ends_reads:{post_id}", True if again else None)
         self.registry.set_state(NAMESPACE, f"tried:{post_id}", utc_iso(self.now()))
 
-    def _post_failed(self, post_id, url, error):
+    def _post_failed(self, post_id, evidence_id, url, error):
+        found = failures.record(self.registry, f"post:{post_id}", error, now=self.now(), what=url,
+                                version=str(evidence_id))
         self._tried(post_id)
-        self.wait(post_id, f"it failed ({type(error).__name__})")
-        self.fail(url, error, f"post:{post_id}",
-                  f"{url} could not be processed ({type(error).__name__}). It will be tried "
-                  "again.")
+        over = found["tries"] >= failures.MAX_TRIES
+        self.wait(post_id, f"it {_failed(found)}; not tried again by itself (see retry)" if over
+                  else f"it failed ({type(error).__name__})")
+        self.report(f"post:{post_id}", type(error).__name__,
+                    f"{url} could not be processed ({type(error).__name__}). It will be tried "
+                    "again.")
 
     def _picks(self, text):
-        audit.run_requests(self.registry, routes=self.routes, profile_text=text, now=self.now(),
-                           home=self.home)
+        outcomes = audit.run_requests(self.registry, routes=self.routes, profile_text=text,
+                                      now=self.now(), home=self.home)
+        if any(o.status == "failed" for o in outcomes):
+            self.report("picks", "pick",
+                        "One of your picks could not be researched because of an unexpected "
+                        "error; the others were not held up. `status` shows it.")
+        else:
+            self.worked("picks")
 
     def announce_picks(self):
         """From the stored outcomes, so a crash after the research loses nothing."""
         for intent in self.registry.intents(kind="audit_request"):
-            if intent["state"] not in ("done", "failed"):
-                continue
+            if intent["state"] not in ("done", "failed") or "gave_up" in (intent["result"] or {}):
+                continue                # a given-up pick is told by `tell_given_up`
             entity = self.registry.get_entity(intent["payload"]["entity_id"])
             found = entity and audit.latest_audit(self.registry, entity["id"])
             if not found:       # merged away; the survivor's own audit has the details
@@ -537,19 +617,41 @@ class Pass:
         """At most one card waiting for Dan at a time, and one new one per pass."""
         if self._card_open():
             return
-        queue = [(last["at"] if last else "", entity["id"])
-                 for entity, last in _to_propose(self.registry)
-                 if proposal.retry_due(self.registry, entity["id"], self.now())]
-        for _, entity_id in sorted(queue, key=lambda item: item[0])[:attempts]:
-            outcome = proposal.propose_change(self.registry, entity_id, routes=self.routes,
-                                              home=self.home, now=self.now())
+        queue = []
+        for entity, last in _to_propose(self.registry):
+            item, audit_id = self._proposal(entity["id"])
+            if (proposal.retry_due(self.registry, entity["id"], self.now())
+                    and not failures.given_up(self.registry, item, audit_id)):
+                failed = bool(failures.get(self.registry, item, audit_id))
+                queue.append(((failed, last["at"] if last else ""), entity))
+        for _, entity in sorted(queue, key=lambda found: found[0])[:attempts]:
+            entity_id, name = entity["id"], entity["display_name"]
+            item, audit_id = self._proposal(entity_id)
+            try:
+                with failures.working(self.registry, item, what=name, version=audit_id):
+                    outcome = proposal.propose_change(self.registry, entity_id, routes=self.routes,
+                                                      home=self.home, now=self.now())
+            except Exception as error:          # this one only; the next is still looked up
+                failures.record(self.registry, item, error, now=self.now(), what=name,
+                                version=audit_id)
+                self.report(item, type(error).__name__,
+                            f"No change could be prepared for one shortlisted entry "
+                            f"({type(error).__name__}). `status` shows it.")
+                continue
+            failures.clear(self.registry, item)
+            self.worked(item)
             print(f"  proposal for entity {entity_id}: {outcome.status}", flush=True)
             if outcome.status == "proposed":
                 return
 
+    def _proposal(self, entity_id):
+        """(the item, the audit it starts from: a new one starts the count again)"""
+        return f"proposal:{entity_id}", str(audit.latest_audit(self.registry, entity_id)["id"])
+
     # --- the whole pass ----------------------------------------------------------------------
 
     def run(self, max_posts):
+        self.begin()
         self.step("read reports", self.read_reports)
         if self.backlog_until is None:       # intake may have been refused or have failed
             try:
@@ -569,6 +671,8 @@ class Pass:
             self.step("research", lambda: self.research(profile[0], max_posts))
             self.step("announce picks", self.announce_picks)
             self.step("proposals", self.propose)
+        self.step("failed items", self.tell_given_up)
+        self.registry.set_state(NAMESPACE, "running", None)
         print(f"pass finished: {self.failed} failure(s)", flush=True)
         return 1 if self.failed else 0
 
@@ -595,6 +699,34 @@ def status(registry):
             retry = datetime.fromisoformat(last["retry_at"]).astimezone(_ISRAEL)
             print(f"{entity['display_name']}: repository could not be fetched ({last['tries']} "
                   f"time(s)), next try after {retry:%Y-%m-%d %H:%M} Israel time")
+    for item, found in failures.recorded(registry):
+        over = found["tries"] >= failures.MAX_TRIES
+        print(f"{_KIND[item.partition(':')[0]]}{found['what']}: {_failed(found)}; "
+              + ("not tried again by itself (`retry` tries it)" if over else "tried again"))
+    if since := registry.get_state(NAMESPACE, "unfinished"):
+        print(f"The pass started {_israel(since)} did not finish.")
+    if since := registry.get_state(NAMESPACE, "running"):
+        print(f"A pass started {_israel(since)} has not finished: it is running now or was ended.")
+
+
+def retry(registry):
+    """Forget the failure counts, so the next pass tries everything again."""
+    found = failures.recorded(registry)
+    for item, record in found:
+        kind, _, rest = item.partition(":")
+        with registry.transaction() as conn:
+            if kind == "pick":
+                for intent in registry.intents(state="failed", kind="audit_request"):
+                    if intent["key"] == rest and "gave_up" in (intent["result"] or {}):
+                        registry.settle_intent(rest, "pending")
+            elif kind == "entity":      # its posts are audited again
+                for row in conn.execute("SELECT post_id FROM entity_save WHERE entity_id = ?",
+                                        (int(rest),)).fetchall():
+                    evidence = registry.current_evidence(row[0])
+                    if evidence:
+                        registry.set_state(NAMESPACE, f"done:{evidence['id']}", None)
+            failures.clear(registry, item)
+    print(f"{len(found)} failed item(s) will be tried on the next pass")
 
 
 def check(data_dir, secrets_path, *, usage, now, transport):
@@ -724,6 +856,9 @@ def _parser():
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", parents=[common], help="one bounded pass")
     run.add_argument("--max-posts", type=int, default=MAX_POSTS)
+    run.add_argument("--time-limit", type=float, default=PASS_MINUTES, metavar="MINUTES",
+                     help="the pass ends itself after this long")
+    commands.add_parser("retry", parents=[common], help="try again what was given up")
     commands.add_parser("bot", parents=[common], help="the Telegram consumer")
     commands.add_parser("status", parents=[common], help="where every selected post stands")
     commands.add_parser("check", parents=[common], help="what is missing before the first pass")
@@ -755,7 +890,7 @@ def main(argv=None, *, drive_run=drive_intake.run_rclone, routes=None, now=None,
 
     data_dir.mkdir(parents=True, exist_ok=True)
     with (data_dir / "pilot.lock").open("a") as lock:
-        if args.command == "run":
+        if args.command in ("run", "retry"):
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -765,18 +900,22 @@ def main(argv=None, *, drive_run=drive_intake.run_rclone, routes=None, now=None,
             if args.command == "status":
                 status(registry)
                 return 0
+            if args.command == "retry":
+                retry(registry)
+                return 0
             if args.command == "observe":
                 observe(registry, args.files)
                 return 0
             routes = routes or Routes(
                 ledger=Ledger(data_dir / "routes.sqlite"),
                 load_secret=lambda name: load_secret(name, args.secrets))
-            return Pass(registry, data_dir, secrets=args.secrets, drive_run=drive_run,
-                        routes=routes, now=clock, usage=usage,
-                        home=Path.home() if home is None else Path(home),
-                        command_run=command_run, isolation=isolation or
-                        workflow_change.Bubblewrap(), probe=probe, host=host
-                        ).run(args.max_posts)
+            with time_limit(args.time_limit):
+                return Pass(registry, data_dir, secrets=args.secrets, drive_run=drive_run,
+                            routes=routes, now=clock, usage=usage,
+                            home=Path.home() if home is None else Path(home),
+                            command_run=command_run, isolation=isolation or
+                            workflow_change.Bubblewrap(), probe=probe, host=host
+                            ).run(args.max_posts)
 
 
 if __name__ == "__main__":

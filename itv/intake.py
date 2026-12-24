@@ -19,6 +19,8 @@ from itv.telegram_workflow import queue_message
 
 NAMESPACE = "intake"
 _SELECTING = (Stream.SAVED, Stream.BACKFILL)      # Dan's own saved collections
+MAX_GAP_MESSAGES = 5            # `Gap:` lines of one report sent one by one
+MAX_UNREAD_LINES = 20           # unread parts named in one message
 _HANDLE = re.compile(r"@?([A-Za-z0-9._]{1,30})")
 
 
@@ -66,12 +68,16 @@ def _tell_dan(registry, document, gaps):
         queue_message(registry, f"intake_gap:{document.doc_id}:{digest(identity)[:16]}",
                       f"Gap in {document.name[:200]}: {text}")
 
-    unread = []
-    for gap in gaps:
-        if gap.locator == "header":
-            send(gap.reason, f"{gap.reason}\nTreat that period as not checked.")
-        else:
-            unread.append(f"• {gap.locator}: {gap.reason}")
+    written = list(dict.fromkeys(g.reason for g in gaps if g.locator == "header"))
+    for reason in written[:MAX_GAP_MESSAGES]:
+        send(reason, f"{reason}\nTreat that period as not checked.")
+    rest = written[MAX_GAP_MESSAGES:]
+    if rest:
+        send("\n".join(rest), f"{len(rest)} more gap(s) are written in this report.\nTreat those"
+             " periods as not checked.")
+    unread = [f"• {g.locator}: {g.reason}" for g in gaps if g.locator != "header"]
+    if len(unread) > MAX_UNREAD_LINES:
+        unread[MAX_UNREAD_LINES:] = [f"… and {len(unread) - MAX_UNREAD_LINES} more"]
     if unread:
         send("\n".join(unread), "part of the report was not read.\n" + "\n".join(unread))
 

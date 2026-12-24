@@ -33,13 +33,16 @@ from urllib.parse import urlsplit
 from itv.records import (EntityType, Lifecycle, Stance, canonical_json, digest, identity_key,
                          is_code_host, squash_name, utc_iso)
 from itv.routes import RouteDeferred, UnsafeURL
-from itv import workflow_profile as wp
+from itv import failures, workflow_profile as wp
 
 MAX_DEEP = 5
 STALE_AFTER = timedelta(days=30)        # our evidence
 UNMAINTAINED_AFTER = timedelta(days=365)        # upstream's last push
 NAMESPACE = "audit"
 EXCERPT_BYTES = 12_000
+MAX_CLAIM_BYTES = 6_000                 # of claim text in one prompt; the rest stays unverified
+MAX_PAGE_CHARS = 1_000_000              # of one fetched page
+MATCHED_BY_NAME = "identity matched by name from a search, not by a link in the post"
 _RANK = ("shortlist", "compare", "defer", "no_action", "unresolved")
 
 _STRINGS = {"type": "array", "items": {"type": "string"}}
@@ -89,12 +92,14 @@ _WORD = re.compile(r"[a-z][a-z0-9-]{3,}")
 _STOPWORDS = frozenset("that this with from your they their them into than then will have been "
                        "also using used uses more less when what which over".split())
 _REPO_NAME = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
+_HIDDEN_OPEN = re.compile(r"<(script|style)\b", re.I)
+_HIDDEN_CLOSE = {name: re.compile(f"</{name}>", re.I) for name in ("script", "style")}
 
 
 @dataclass(frozen=True)
 class Outcome:
     entity_id: int                  # the surviving id if research merged two entities
-    status: str                     # researched | reused | marked | deferred
+    status: str                     # researched | reused | marked | deferred | failed
     disposition: str | None = None
     trigger: str = ""
     reason: str = ""
@@ -106,6 +111,7 @@ class PostAudit:
     offered: tuple = ()             # entity ids waiting for Dan's pick
     deferred: tuple = ()            # entity ids waiting for capacity
     disposition: str | None = None
+    failed: tuple = ()              # entity ids that raised an unexpected error; tried again
 
 
 class _Deferred(Exception):
@@ -312,6 +318,26 @@ def _decide(registry, entity, setup, now, *, revisit="", picked=False):
     return "research", "new", None
 
 
+def _visible_text(page):
+    """HTML without its tags and its script and style blocks. The page is a stranger's, so each
+    step reads it once, however many tags it leaves open."""
+    kept, at, unclosed = [], 0, set()
+    for opened in _HIDDEN_OPEN.finditer(page):
+        name = opened[1].lower()
+        if opened.start() < at or name in unclosed:
+            continue
+        closed = _HIDDEN_CLOSE[name].search(page, opened.end())
+        if closed:
+            kept += page[at:opened.start()], " "
+            at = closed.end()
+        else:
+            unclosed.add(name)
+    kept.append(page[at:])
+    # After the last ">" there is no tag, and looking for one from every "<" would be quadratic.
+    head, end, tail = "".join(kept).rpartition(">")
+    return html.unescape(re.sub(r"<[^>]*>", " ", head + end) + tail)
+
+
 # --- identity and primary evidence -----------------------------------------------------------
 
 class _Web:
@@ -335,10 +361,9 @@ class _Web:
             if set(error.reasons.values()) <= {"http_404", "http_410"}:
                 raise _Missing(url) from None
             raise _Deferred(str(error)) from None
-        text = page["text"]
+        text = page["text"][:MAX_PAGE_CHARS]
         if page.get("content_type") == "text/html":
-            text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", text)
-            text = html.unescape(re.sub(r"<[^>]*>", " ", text))
+            text = _visible_text(text)
         self.sources.append({"url": url, "fetched_at": self.stamp, "route": page["route"],
                              "sha256": digest(page["text"])})
         return text
@@ -380,6 +405,13 @@ def _context(registry, entity_id):
         fields = (registry.current_evidence(save["post_id"]) or {}).get("fields", {})
         text += [save["snippet"], *(fields.get(k, "") for k in ("title", "summary", "details", "caption"))]
     return "\n".join(text)
+
+
+def links_repository(registry, entity_id, *urls):
+    """Whether what the saved posts said about the entity names one of these repositories."""
+    context = _context(registry, entity_id)
+    return any(_says(identity_key(url).split("/", 1)[1], context)
+               for url in urls if url and identity_key(url))
 
 
 def _identity(status, *, reason="", repo_url=None, homepage_url=None, meta=None, candidates=(),
@@ -538,8 +570,20 @@ def _states(citation, claim):
     return bool(words) and len(words & quoted) / len(words) >= 0.6
 
 
+def _listed_claims(claims):
+    """The claim texts that fit one prompt, counter-claims first."""
+    listed, size = [], 0
+    ordered = sorted(claims, key=lambda c: c["stance"] != Stance.COUNTERS)
+    for text in dict.fromkeys(" ".join(c["text"].split()) for c in ordered):
+        more = len(text.encode("utf-8", "replace")) + 6       # its number and line break
+        if size + more <= MAX_CLAIM_BYTES:
+            listed.append(text)
+            size += more
+    return listed
+
+
 def _ask(routes, entity, claims, setup, pages):
-    listed = list(dict.fromkeys(" ".join(c["text"].split()) for c in claims))
+    listed = _listed_claims(claims)
     numbers = set().union(*(_numbers(f"{c['text']} {c['metric']}") for c in claims))
     prompt = "\n".join([
         PROMPT, f"ENTITY: {' '.join(entity['display_name'].split())}", "CLAIMS:",
@@ -573,7 +617,8 @@ def _checked_claims(answer, listed, claims, entity, pages, stamp):
     state = "self_reported" if entity["type"] == EntityType.TOOL else "primary_source"
     out = []
     for claim in claims:
-        number = listed.index(" ".join(claim["text"].split())) + 1
+        text = " ".join(claim["text"].split())
+        number = listed.index(text) + 1 if text in listed else None      # not sent: unverified
         citation = next((c for c in (_quoted(q, pages, stamp) for q in quotes.get(number, ()))
                          if c and _states(c, claim)), None)
         out.append({"claim_id": claim["id"], "text": claim["text"], "stance": claim["stance"],
@@ -738,8 +783,11 @@ def _research(registry, entity, setup, routes, now, *, trigger, revisit, last):
               for f in facts if f["state"] != "fresh"]
     doubts += [f"unverified claim: {c['text'][:80]}" for c in checked
                if c["verification"] == "unverified"]
-    if identity["by_name"]:
-        doubts.append("identity matched by name from a search, not by a link in the post")
+    # Also on a later audit, which starts from the address the first one wrote down.
+    repo = identity["repo_url"]
+    if identity["by_name"] or (repo and not links_repository(
+            registry, entity["id"], repo, (identity["meta"] or {}).get("asked"))):
+        doubts.append(MATCHED_BY_NAME)
     doubts += [f"not checked: {what}" for what in unchecked]
 
     findings = {
@@ -799,23 +847,38 @@ def audit_post(registry, post_id, *, routes, profile_text, now=None, probe=None,
     state_key = f"post:{post_id}"
     state = registry.get_state(NAMESPACE, state_key) or {"chosen": [], "offered": []}
     chosen = state["chosen"]
-    outcomes, offered, spent = [], [], ""
+    outcomes, offered, failed, spent = [], [], [], ""
     for entity_id in entity_ids:
         entity = registry.get_entity(entity_id)
         if not entity:
             continue        # merged into another of this post's entities during this run
-        action, trigger, _ = _decide(registry, entity, setup, now)
-        if action == "research":
-            if entity_id not in chosen:
-                if len(chosen) >= MAX_DEEP:
-                    offered.append(entity_id)
+        item, label = f"entity:{entity_id}", entity["display_name"]
+        try:
+            action, trigger, _ = _decide(registry, entity, setup, now)
+            if action == "research":
+                if entity_id not in chosen:
+                    if len(chosen) >= MAX_DEEP:
+                        offered.append(entity_id)
+                        continue
+                    chosen.append(entity_id)        # fixed before any call, so a retry keeps it
+                    registry.set_state(NAMESPACE, state_key, state)
+                if failures.given_up(registry, item):
+                    outcomes.append(Outcome(entity_id, "failed", "unresolved", trigger))
                     continue
-                chosen.append(entity_id)        # fixed before any call, so a retry keeps it
-                registry.set_state(NAMESPACE, state_key, state)
-            if spent:
-                outcomes.append(Outcome(entity_id, "deferred", None, trigger, spent))
-                continue
-        outcome = _one(registry, entity, setup, routes, now)
+                if spent:
+                    outcomes.append(Outcome(entity_id, "deferred", None, trigger, spent))
+                    continue
+            with failures.working(registry, item, what=label):
+                outcome = _one(registry, entity, setup, routes, now)
+        except Exception as error:          # this entity only; the next one is still audited
+            found = failures.record(registry, item, error, now=now, what=label)
+            if found["tries"] >= failures.MAX_TRIES:
+                outcomes.append(Outcome(entity_id, "failed", "unresolved"))
+            else:
+                failed.append(entity_id)
+            continue
+        if outcome.status != "deferred":
+            failures.clear(registry, item)
         outcomes.append(outcome)
         if outcome.entity_id != entity_id and entity_id in chosen:
             idx = chosen.index(entity_id)
@@ -833,15 +896,19 @@ def audit_post(registry, post_id, *, routes, profile_text, now=None, probe=None,
                                 "listicle_picklist", {"post_id": post_id, "entity_ids": offered})
             state["offered"] = sorted({*state["offered"], *offered})
         registry.set_state(NAMESPACE, state_key, state)
-        disposition = None if deferred else _post_disposition(registry, post_id, outcomes, offered)
-    return PostAudit(tuple(outcomes), tuple(offered), deferred, disposition)
+        disposition = (None if deferred or failed
+                       else _post_disposition(registry, post_id, outcomes, offered))
+    return PostAudit(tuple(outcomes), tuple(offered), deferred, disposition, tuple(failed))
 
 
 def _post_disposition(registry, post_id, outcomes, offered):
     found = []
-    for entity_id in dict.fromkeys(o.entity_id for o in outcomes):
+    for entity_id, status in {o.entity_id: o.status for o in outcomes}.items():
         entity, audit = registry.get_entity(entity_id), latest_audit(registry, entity_id)
-        if entity and audit:
+        if entity and status == "failed":
+            found.append((_RANK.index("unresolved"), "unresolved",
+                          f"{entity['display_name']}: could not be researched (see status)"[:200]))
+        elif entity and audit:
             reason = audit["findings"]["verdict"]["reasons"][0]
             found.append((_RANK.index(audit["disposition"]), audit["disposition"],
                           f"{entity['display_name']}: {reason}"[:200]))
@@ -868,11 +935,30 @@ def run_requests(registry, *, routes, profile_text, now=None, probe=None, home=N
     for intent in registry.intents(state="pending", kind="audit_request"):
         if not registry.claim_intent(intent["key"]):
             continue
+        item = f"pick:{intent['key']}"
         entity = registry.get_entity(intent["payload"]["entity_id"])
         if not entity:
             registry.settle_intent(intent["key"], "failed", {"error": "entity was merged"})
             continue
-        outcome = _one(registry, entity, setup, routes, now, picked=True)
+        found = failures.get(registry, item)
+        if found and found["tries"] >= failures.MAX_TRIES:      # it ended the process every time
+            registry.settle_intent(intent["key"], "failed", {"gave_up": found["error"]})
+            continue
+        try:
+            with failures.working(registry, item, what=entity["display_name"]):
+                outcome = _one(registry, entity, setup, routes, now, picked=True)
+        except Exception as error:          # this pick only; the later ones are still researched
+            found = failures.record(registry, item, error, now=now, what=entity["display_name"])
+            outcomes.append(Outcome(entity["id"], "failed", None, "picked", found["error"]))
+            over = found["tries"] >= failures.MAX_TRIES
+            with registry.transaction():
+                registry.settle_intent(intent["key"], "failed",
+                                       {"gave_up" if over else "error": found["error"]})
+                if not over:
+                    registry.settle_intent(intent["key"], "pending")
+            continue
+        if outcome.status != "deferred":
+            failures.clear(registry, item)
         outcomes.append(outcome)
         if outcome.status == "deferred":
             with registry.transaction():

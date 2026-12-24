@@ -34,7 +34,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 
 from itv import approval, change_plan
-from itv.audit import latest_audit
+from itv.audit import MATCHED_BY_NAME, latest_audit, links_repository
 from itv.change_plan import PlanError, Source, Trial, Verified
 from itv.passive_trial import default_sessions
 from itv.records import Lifecycle, digest, identity_key, squash_name, utc_iso
@@ -155,7 +155,7 @@ def _fetch(routes, url):
 def _api(routes, url, read):
     try:
         return read(json.loads(_fetch(routes, url)))
-    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError):
         raise FetchFailed(f"{url}: unreadable reply") from None
 
 
@@ -205,10 +205,10 @@ class _Repo:
 
 def _choose(tree, name):
     """What to install from a listing: the plugin marketplace, else one skill folder."""
-    if MARKETPLACE in tree:
+    if tree.get(MARKETPLACE, ("",))[0] == "blob":       # a folder of that name is not the file
         return {"kind": "plugin"}
-    folders = [path.removesuffix("SKILL.md") for path in tree
-               if path == "SKILL.md" or path.endswith("/SKILL.md")]
+    folders = [path.removesuffix("SKILL.md") for path, (kind, *_) in tree.items()
+               if kind == "blob" and (path == "SKILL.md" or path.endswith("/SKILL.md"))]
     if not folders:
         raise NoRecipe("no SKILL.md or plugin marketplace in the repository")
     if "" in folders:
@@ -246,12 +246,24 @@ def _choose(tree, name):
 
 # --- the plan ---------------------------------------------------------------------------------
 
+def _declared_name(front):
+    """The `name:` of a front matter block, or None. Read by stripping, line by line: a pattern
+    for the same can take hours on a line a stranger wrote."""
+    for line in front.split("\n"):
+        if not line.startswith("name:"):
+            continue
+        value = line[len("name:"):].lstrip(" \t").rstrip(" \t\r")
+        value = value[1:] if value[:1] in ('"', "'") else value
+        value = value[:-1] if value[-1:] in ('"', "'") else value
+        if value and not any(c in value for c in "\"'\r"):
+            return value
+    return None
+
+
 def _skill_name(text, root, repo):
     front = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)
-    declared = front and re.search(r"^name:[ \t]*[\"']?([^\"'\r\n]+?)[\"']?[ \t\r]*$",
-                                   front.group(1), re.M)
-    name = (declared.group(1) if declared
-            else PurePosixPath(root).name or repo.split("/")[1].lower())
+    declared = front and _declared_name(front.group(1))
+    name = declared or PurePosixPath(root).name or repo.split("/")[1].lower()
     if not _SKILL.fullmatch(name):
         raise NoRecipe(f"{name!r} is not a usable skill name")
     return name
@@ -286,6 +298,18 @@ def _describe(audit):
     }
 
 
+def _name_warning(registry, entity_id, url):
+    """The card's first risk when the repository was found by its name alone."""
+    with registry.transaction() as conn:
+        by_name = conn.execute(
+            "SELECT 1 FROM audit WHERE entity_id = ? AND instr(uncertainty, ?)",
+            (entity_id, MATCHED_BY_NAME)).fetchone()
+    if not by_name or links_repository(registry, entity_id, url):
+        return ()
+    return ("Found by searching for the name; no saved post links this repository:"
+            f" {url}. Check it is the one you meant",)
+
+
 def build_plan(registry, entity_id, *, routes, home=None, now=None):
     """The exact change for a shortlisted entity, from its pinned repository."""
     now = now or datetime.now(timezone.utc)
@@ -303,15 +327,16 @@ def build_plan(registry, entity_id, *, routes, home=None, now=None):
     recipe = source.recipe(entity["display_name"])
     meta = dict(plan_id=f"{NAMESPACE}:{entity_id}", entity_id=entity_id, home=home,
                 **_describe(audit))
+    warnings = _name_warning(registry, entity_id, url)
     if recipe["kind"] == "plugin":
-        return _plugin_plan(source, entity["display_name"], meta)
+        return _plugin_plan(source, entity["display_name"], meta, warnings)
 
     files = {path[len(recipe["root"]):]: source.read(path) for path in recipe["paths"]}
     name = _skill_name(files["SKILL.md"].text, recipe["root"], repo)
     installed = home / "agent-skills/skills" / name
     if installed.exists() or installed.is_symlink():
         raise NoRecipe(f"a skill named {name} already exists; replacing it needs a hand review")
-    risks = ["The audit read only the README. These files were pinned afterwards and were not"
+    risks = [*warnings, "The audit read only the README. These files were pinned afterwards and were not"
              " audited: read the diff"]
     if recipe["omitted"]:
         risks.append(_listed("Not installed from the repository", recipe["omitted"]))
@@ -322,13 +347,15 @@ def build_plan(registry, entity_id, *, routes, home=None, now=None):
                                     title=f"Install the {name} skill", **meta)
 
 
-def _plugin_plan(source, entity_name, meta):
+def _plugin_plan(source, entity_name, meta, warnings=()):
     marketplace = source.read(MARKETPLACE)
     try:
         names = [p["name"] for p in json.loads(marketplace.text)["plugins"]]
+        if not all(isinstance(n, str) for n in names):
+            raise TypeError("a plugin name is not text")
         wanted = {squash_name(entity_name), squash_name(source.repo.split("/")[1])}
         chosen = names if len(names) == 1 else [n for n in names if squash_name(n) in wanted]
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         raise NoRecipe("the plugin marketplace file is unreadable") from None
     if len(chosen) != 1:
         raise NoRecipe("the marketplace lists several plugins and none is clearly this one")
@@ -336,8 +363,8 @@ def _plugin_plan(source, entity_name, meta):
         return change_plan.plugin_install(
             plugin=chosen[0], repo=source.repo, commit=source.commit, marketplace=marketplace,
             title=f"Install the {chosen[0]} plugin",
-            risks=("The audit read only the README. The plugin's files at this commit were not"
-                   " audited and are not shown here",), **meta)
+            risks=(*warnings, "The audit read only the README. The plugin's files at this commit"
+                   " were not audited and are not shown here"), **meta)
     except PlanError as error:
         if "hidden character" in str(error):
             raise

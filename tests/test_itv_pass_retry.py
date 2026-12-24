@@ -94,7 +94,8 @@ def test_retries_take_turns_oldest_first(tmp_path, home):
         seen.append("".join(cloud.read))
         pilot.clock.advance(hours=1)
 
-    assert seen == ["AB", "CA", "BA", "CA"], seen          # equal ages go in id order
+    # Equal ages go in id order. A failed three times by the fourth pass and is left alone.
+    assert seen == ["AB", "CA", "BA", "CB"], seen
 
 
 def test_a_post_without_a_model_route_does_not_block_the_next(tmp_path, home):
