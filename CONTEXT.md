@@ -6,7 +6,7 @@ Meta.ai extracts pointers from Dan's Instagram Saved posts and watched creators 
 
 ### Selected post
 
-An Instagram post or Reel Dan saves or submits to ITV, or a YouTube link he explicitly submits. An Instagram submission waits for Meta evidence with the same shortcode. Saved, watch and bot references to that shortcode share one post. A selected post receives one individual disposition covering all its pointers.
+An Instagram post or Reel Dan saves or submits to ITV, a YouTube link he explicitly submits, or a YouTube video such a post refers to. An Instagram submission waits for Meta evidence with the same shortcode. Saved, watch and bot references to that shortcode share one post. A selected post receives one individual disposition covering all its pointers.
 
 ### Pointer
 

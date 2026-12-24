@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import itv_bot  # noqa: E402
 import itv_pilot  # noqa: E402
 
-from itv import approval, passive_trial, workflow_change  # noqa: E402
+from itv import approval, passive_trial, references, workflow_change  # noqa: E402
 from itv import workflow_profile as wp  # noqa: E402
 from itv.records import PointerCandidate, parse_post_url  # noqa: E402
 from itv.registry import Registry  # noqa: E402
@@ -520,6 +520,8 @@ class Recorded(Web):
     def complete(self, prompt, schema):
         if "\nENTITY: " in prompt:
             return super().complete(prompt, schema)
+        if prompt.startswith(references.PROMPT):     # these posts point to no other video
+            return {"videos": []}
         return self.extract(prompt, schema)
 
 

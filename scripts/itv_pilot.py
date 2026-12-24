@@ -7,6 +7,7 @@ trials (PLAN rev 7 § Runtime entry points). Operator steps: docs/itv-pilot.md.
     itv_pilot.py status                  # every selected post: its disposition or why it waits
     itv_pilot.py check                   # what is still missing before the first pass (read-only)
     itv_pilot.py observe FILE...         # session metadata (JSON) into the open trials, by hand
+    itv_pilot.py decide FILE             # your decisions on posts: "<address> try|save|skip|clear"
     itv_pilot.py canary claude|agy       # the planner's live read-only check (one model launch)
 
 A pass is, in order: read and store new reports; refresh the workflow profile; apply what Dan
@@ -14,6 +15,7 @@ approved; read the finished sessions in the harness logs into the open trials (m
 out Keep, Revert and stops (these and the applies are never held back by quota: a restore must not
 wait); answer his "change the plan" notes with a new version to approve, or why not (no model);
 report expired requests and, where he tapped "Ask again", send a new version or why not (no model);
+read the videos that saved posts refer to (free routes only, within their own daily caps);
 research the selected posts that QuotaPulse allows; ask about at most one change. Watchlist posts are
 stored and not processed. The pass only queues messages; the bot sends them. Every step is safe to
 run again. A failed step makes the pass exit non-zero and is told to Dan once, and once more if it
@@ -36,8 +38,9 @@ _HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(_HERE.parent), str(_HERE)]
 
 import itv_bot  # noqa: E402
-from itv import (approval, audit, drive_intake, intake, passive_trial, planner,  # noqa: E402
-                 pointers, proposal, session_records, workflow_change, workflow_profile as wp)
+from itv import (approval, audit, decisions, drive_intake, intake, passive_trial,  # noqa: E402
+                 planner, pointers, proposal, references, session_records, workflow_change,
+                 workflow_profile as wp)
 from itv.change_plan import EVALUATION  # noqa: E402
 from itv.quota import MANUAL, WATCH, Job, schedule  # noqa: E402
 from itv.records import EntityType, Lifecycle, ParsedEntry, utc_iso  # noqa: E402
@@ -70,9 +73,13 @@ def _approvals(registry):
 
 
 def _to_propose(registry):
-    """[(entity, its last proposal outcome)] for every shortlisted change not asked about yet."""
+    """[(entity, its last proposal outcome)] for every shortlisted change not asked about yet.
+    A tool that a decided post names is not proposed."""
     asked = {row["entity_id"] for row in _approvals(registry)}
+    closed = references.closed(registry)
     with registry.transaction() as conn:
+        asked |= {row["entity_id"] for row in conn.execute("SELECT entity_id, post_id FROM entity_save")
+                  if row["post_id"] in closed}
         shortlisted = [row[0] for row in conn.execute(
             "SELECT entity_id FROM audit a WHERE disposition = 'shortlist' AND id ="
             " (SELECT max(id) FROM audit WHERE entity_id = a.entity_id) ORDER BY id")]
@@ -299,7 +306,8 @@ class Pass:
         with self.registry.transaction() as conn:
             return [dict(row) for row in conn.execute(
                 "SELECT p.*, EXISTS (SELECT 1 FROM post_evidence e WHERE e.post_id = p.id"
-                " AND e.bot_update_id IS NOT NULL) AS submitted"
+                " AND e.bot_update_id IS NOT NULL AND e.bot_update_id NOT LIKE 'ref:%')"
+                " AS submitted"
                 " FROM post p WHERE p.selected = 1 ORDER BY p.id")]
 
     def _jobs(self):
@@ -308,9 +316,10 @@ class Pass:
         picks = self.registry.intents(kind="audit_request")
         if any(i["state"] in _OPEN for i in picks):
             jobs["picks"] = (Job("picks", MANUAL), None)
+        closed = references.closed(self.registry)
         for post in self._selected():
             evidence = self.registry.current_evidence(post["id"])
-            if not evidence:
+            if not evidence or post["id"] in closed:
                 continue
             if post["disposition"] and self.registry.get_state(NAMESPACE,
                                                               f"done:{evidence['id']}"):
@@ -414,6 +423,10 @@ class Pass:
             progress.step(f"audit {url}")
         if any(d.job.id == "picks" for d in run):
             self._picks(text)
+
+    def referenced_videos(self, max_posts):
+        references.follow(self.registry, routes=self.routes, now=self.now(), max_scans=max_posts,
+                          progress=Progress)
 
     def _held_for_quota(self, count, why):
         """A failed step, as in `report`, but told once a day for as long as it lasts, and not
@@ -565,6 +578,7 @@ class Pass:
         self.step("plan revisions", self.revise_plans)
         self.step("expired requests", self.report_expired)
         self.step("asked again", self.ask_again)
+        self.step("referenced videos", lambda: self.referenced_videos(max_posts))
         if profile and profile[0] is not None:
             self.step("research", lambda: self.research(profile[0], max_posts))
             self.step("announce picks", self.announce_picks)
@@ -577,8 +591,11 @@ def status(registry):
     with registry.transaction() as conn:
         posts = [dict(row) for row in conn.execute(
             "SELECT * FROM post WHERE selected = 1 ORDER BY id")]
+    chosen = decisions.decided(registry)
     for post in posts:
-        if post["disposition"]:
+        if post["id"] in chosen:
+            state = f"Dan decided: {chosen[post['id']]}"
+        elif post["disposition"]:
             state = post["disposition"].replace("_", " ")
         elif registry.current_evidence(post["id"]):
             reason = registry.get_state(NAMESPACE, f"waiting:{post['id']}", "the next pass")
@@ -587,14 +604,54 @@ def status(registry):
             state = "waiting: not in a report yet"
         else:
             state = "waiting: videos are not researched in the pilot"
+        if named := references.origins(registry, post):
+            state += f"  (named in {', '.join(named[:3])})"
         print(f"{post['canonical_url']}  {state}")
     print(f"{len(posts)} selected post(s), "
-          f"{sum(bool(p['disposition']) for p in posts)} with a disposition")
+          f"{sum(bool(p['disposition']) for p in posts)} with a disposition"
+          + (f", {len(chosen)} decided by Dan" if chosen else ""))
+    _references_status(registry)
     for entity, last in _to_propose(registry):
         if last and last["status"] == "fetch_failed" and "retry_at" in last:
             retry = datetime.fromisoformat(last["retry_at"]).astimezone(_ISRAEL)
             print(f"{entity['display_name']}: repository could not be fetched ({last['tries']} "
                   f"time(s)), next try after {retry:%Y-%m-%d %H:%M} Israel time")
+
+
+def _references_status(registry):
+    found = references.summary(registry)
+    if not found["found"]:
+        return
+    print("references: " + ", ".join(f"{n} {name}" for name, n in found.items()))
+    for record in references.records(registry):
+        if record["state"] == "read":
+            continue
+        label = record.get("url") or " by ".join(
+            filter(None, [f'"{record["title"]}"' if record["title"] else "", record["author"]]))
+        named = registry.get_post(record["origins"][0])["canonical_url"]
+        why = f": {record['reason']}" if record["reason"] else ""
+        print(f"  {record['state']}  {label}{why}  (named in {named})")
+    if candidates := references.channels(registry):
+        print("channels to follow (not on any watchlist):")
+        for channel in candidates:
+            print(f"  {channel['creator']}  {channel['channel_url']}")
+
+
+def decide(registry, path, *, now):
+    """Load Dan's decisions; 1 and nothing stored if a line cannot be read."""
+    try:
+        entries = decisions.parse(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, decisions.BadLine) as error:
+        print(f"nothing changed: {error}")
+        return 1
+    counts, unknown = decisions.record(registry, entries, now=now)
+    words = ", ".join(f"{counts.get(c, 0)} {c}" for c in decisions.CHOICES)
+    cleared = counts.get(decisions.CLEAR, 0)
+    print(f"stored: {words}" + (f", {cleared} cleared" if cleared else "")
+          + f"; {len(unknown)} not found")
+    for url in unknown:
+        print(f"  not found: {url}")
+    return 0
 
 
 def check(data_dir, secrets_path, *, usage, now, transport):
@@ -729,6 +786,8 @@ def _parser():
     commands.add_parser("check", parents=[common], help="what is missing before the first pass")
     commands.add_parser("observe", parents=[common], help="record sessions for open trials"
                         ).add_argument("files", nargs="+")
+    commands.add_parser("decide", parents=[common], help="load your decisions on posts"
+                        ).add_argument("file")
     commands.add_parser("canary", parents=[common], help="planner read-only check"
                         ).add_argument("harness", choices=planner.HARNESSES)
     return parser
@@ -765,6 +824,8 @@ def main(argv=None, *, drive_run=drive_intake.run_rclone, routes=None, now=None,
             if args.command == "status":
                 status(registry)
                 return 0
+            if args.command == "decide":
+                return decide(registry, args.file, now=clock())
             if args.command == "observe":
                 observe(registry, args.files)
                 return 0
