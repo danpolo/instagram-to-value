@@ -1,0 +1,89 @@
+{
+ "recorded_on": "2026-12-15",
+ "pages": {
+  "https://api.github.com/repos/synth-northlab/PennyTrim": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"synth-northlab/PennyTrim\", \"html_url\": \"https://github.com/synth-northlab/PennyTrim\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-12-01T00:00:00Z\", \"open_issues_count\": 12, \"homepage\": \"\", \"owner\": {\"login\": \"synth-northlab\"}, \"license\": {\"spdx_id\": \"MIT\"}}"
+  },
+  "https://api.github.com/repos/synth-northlab/PennyTrim/releases/latest": {
+   "content_type": "application/json",
+   "text": "{\"tag_name\": \"v0.1.0\", \"published_at\": \"2026-11-20T10:00:00Z\", \"html_url\": \"https://github.com/synth-northlab/PennyTrim/releases/tag/v0.1.0\"}"
+  },
+  "https://api.github.com/repos/synth-northlab/PennyTrim/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 7, \"title\": \"Docs: explain the first run\", \"html_url\": \"https://github.com/synth-northlab/PennyTrim/issues/7\"}]"
+  },
+  "https://raw.githubusercontent.com/synth-northlab/PennyTrim/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "# PennyTrim\n\nPennyTrim makes coding agents cheaper to run in projects you return to again and again,\nfor Claude Code on Linux and macOS.\n\nAcross our made-up benchmark: <b>17.5-26.1% lower mean cost</b> for every agent tried\n"
+  },
+  "https://api.github.com/repos/synth-northlab/DrillLoop": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"synth-northlab/DrillLoop\", \"html_url\": \"https://github.com/synth-northlab/DrillLoop\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-12-14T00:00:00Z\", \"open_issues_count\": 12, \"homepage\": \"\", \"owner\": {\"login\": \"synth-northlab\"}, \"license\": {\"spdx_id\": \"MIT\"}}"
+  },
+  "https://api.github.com/repos/synth-northlab/DrillLoop/releases/latest": {
+   "content_type": "application/json",
+   "text": "{\"tag_name\": \"v0.2.0\", \"published_at\": \"2026-11-20T10:00:00Z\", \"html_url\": \"https://github.com/synth-northlab/DrillLoop/releases/tag/v0.2.0\"}"
+  },
+  "https://api.github.com/repos/synth-northlab/DrillLoop/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 7, \"title\": \"Docs: explain the first run\", \"html_url\": \"https://github.com/synth-northlab/DrillLoop/issues/7\"}]"
+  },
+  "https://raw.githubusercontent.com/synth-northlab/DrillLoop/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "- **DrillLoop night mode (preview)**: an offline helper for coding agents (Claude Code) that replays recurring chores on Linux and keeps only the skills that pass a held-back check.\n"
+  },
+  "https://api.github.com/repos/synth-vale/quick-zorb-squeeze": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"synth-vale/quick-zorb-squeeze\", \"html_url\": \"https://github.com/synth-vale/quick-zorb-squeeze\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-09-18T00:00:00Z\", \"open_issues_count\": 9, \"homepage\": \"\", \"owner\": {\"login\": \"synth-vale\"}, \"license\": {\"spdx_id\": \"MIT\"}}"
+  },
+  "https://api.github.com/repos/synth-vale/quick-zorb-squeeze/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 3, \"title\": \"Please publish benchmarks\", \"html_url\": \"https://github.com/synth-vale/quick-zorb-squeeze/issues/3\"}]"
+  },
+  "https://raw.githubusercontent.com/synth-vale/quick-zorb-squeeze/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "# quick-zorb-squeeze\n\nClaude Code plugin that swaps the stock summary for Zorb keep-or-drop choices:\n\nexport ZORB_API_KEY=...\n"
+  },
+  "https://api.github.com/repos/synth-knotwright/knotwork": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"synth-knotwork-labs/knotwork\", \"html_url\": \"https://github.com/synth-knotwork-labs/knotwork\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-12-13T00:00:00Z\", \"open_issues_count\": 12, \"homepage\": \"\", \"owner\": {\"login\": \"synth-knotwork-labs\"}, \"license\": {\"spdx_id\": \"Apache-2.0\"}}"
+  },
+  "https://api.github.com/repos/synth-knotwright/knotwork/releases/latest": {
+   "content_type": "application/json",
+   "text": "{\"tag_name\": \"v0.9.1\", \"published_at\": \"2026-11-20T10:00:00Z\", \"html_url\": \"https://github.com/synth-knotwork-labs/knotwork/releases/tag/v0.9.1\"}"
+  },
+  "https://api.github.com/repos/synth-knotwright/knotwork/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 7, \"title\": \"Docs: explain the first run\", \"html_url\": \"https://github.com/synth-knotwork-labs/knotwork/issues/7\"}]"
+  },
+  "https://raw.githubusercontent.com/synth-knotwright/knotwork/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "# knotwork\n\n**Set up once, use it with any assistant on any OS.** Claude Code and more, on macOS, Linux, and Windows.\n"
+  },
+  "https://api.github.com/repos/synth-knotwork-labs/knotwork": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"synth-knotwork-labs/knotwork\", \"html_url\": \"https://github.com/synth-knotwork-labs/knotwork\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-12-13T00:00:00Z\", \"open_issues_count\": 12, \"homepage\": \"\", \"owner\": {\"login\": \"synth-knotwork-labs\"}, \"license\": {\"spdx_id\": \"Apache-2.0\"}}"
+  },
+  "https://api.github.com/repos/synth-knotwork-labs/knotwork/releases/latest": {
+   "content_type": "application/json",
+   "text": "{\"tag_name\": \"v0.9.1\", \"published_at\": \"2026-11-20T10:00:00Z\", \"html_url\": \"https://github.com/synth-knotwork-labs/knotwork/releases/tag/v0.9.1\"}"
+  },
+  "https://api.github.com/repos/synth-knotwork-labs/knotwork/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 7, \"title\": \"Docs: explain the first run\", \"html_url\": \"https://github.com/synth-knotwork-labs/knotwork/issues/7\"}]"
+  },
+  "https://raw.githubusercontent.com/synth-knotwork-labs/knotwork/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "# knotwork\n\n**Set up once, use it with any assistant on any OS.** Claude Code and more, on macOS, Linux, and Windows.\n"
+  },
+  "https://api.github.com/repos/synth-forker/knotwork": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"synth-forker/knotwork\", \"html_url\": \"https://github.com/synth-forker/knotwork\", \"fork\": true, \"archived\": false, \"owner\": {\"login\": \"synth-forker\"}}"
+  },
+  "https://platform.claude.com/docs/en/synthetic/note-linking-rules.md": {
+   "content_type": "text/markdown",
+   "text": "# Note-linking rules\n\n* Keep each main note file short enough to read in one pass.\n* Link every reference file straight from it.\n"
+  }
+ }
+}

@@ -382,7 +382,7 @@ def generate_rss_feed(
     ET.SubElement(channel, "title").text = "The Lab · Glitch Cat Club Artefacts"
     ET.SubElement(channel, "link").text = site_url
     ET.SubElement(channel, "description").text = (
-        "Every free artefact Kem has shared in his Instagram broadcast channel, in one place."
+        "Every free artefact the creator has shared in their Instagram broadcast channel, in one place."
     )
     ET.SubElement(channel, "lastBuildDate").text = formatdate(usegmt=True)
 
@@ -425,7 +425,7 @@ def generate_json_feed(
         "title": "The Lab · Glitch Cat Club Artefacts",
         "home_page_url": site_url,
         "feed_url": f"{site_url.rstrip('/')}/feed.json",
-        "description": "Every free artefact Kem has shared in his Instagram broadcast channel, in one place.",
+        "description": "Every free artefact the creator has shared in their Instagram broadcast channel, in one place.",
         "items": [],
     }
 

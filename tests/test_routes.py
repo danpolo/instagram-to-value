@@ -360,6 +360,14 @@ def test_fetch_falls_back_to_keyless_jina(tmp_path, failure):
     assert "Authorization" not in t.calls[-1]["headers"]
 
 
+def test_an_exact_fetch_never_asks_jina_and_keeps_the_real_reason(tmp_path):
+    t = Transport().on("https://example.com/", reply(403)).on(JINA, reply(200, b"# readable"))
+    with pytest.raises(r.RouteDeferred) as e:
+        build(tmp_path, t).fetch("https://example.com/p", exact=True)
+    assert e.value.reasons == {"direct": "http_403"}
+    assert t.urls() == ["https://example.com/p"]
+
+
 def test_redirect_loop_is_bounded(tmp_path):
     t = Transport().on("https://example.com/", reply(302, location="/again")).on(JINA, reply(503))
     with pytest.raises(r.RouteDeferred) as e:

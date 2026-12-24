@@ -5,18 +5,21 @@ scripts/quota_router.pick_quota: the largest weekly `pace_delta`, where
 positive means headroom (DATA-001 in AGENT-DATA-REQUEST.md). Nothing here
 re-derives or re-signs a pace; the reserve thresholds below only compare it.
 
-Manual Reels outrank watches. A manual job is never deferred for reserve or
-stale telemetry and is ordered before every watch job. Optional background
-(watch) work runs only when telemetry is fresh and the chosen quota keeps a
-protected reserve for other projects.
+Approved plans and manual Reels outrank watches: they are never deferred for
+reserve or stale telemetry and are ordered before every watch job. Optional
+background work (watches, and every read-only planner launch) runs only when
+telemetry is fresh and the chosen quota keeps a protected reserve for other
+projects.
 """
 from dataclasses import dataclass, field
 from datetime import datetime
 
 from quota_router import _already_reset, pick_quota, windows
 
+APPROVED = "approved"
 MANUAL = "manual"
 WATCH = "watch"
+_PRIORITY = (APPROVED, MANUAL)
 
 # Which top-level key of the /usage payload carries each quota's staleness.
 _PROVIDER = {"claude": "claude", "codex": "codex",
@@ -40,7 +43,7 @@ class ReserveConfig:
 @dataclass(frozen=True)
 class Job:
     id: str
-    kind: str  # MANUAL or WATCH
+    kind: str  # APPROVED, MANUAL or WATCH
 
 
 @dataclass(frozen=True)
@@ -100,19 +103,41 @@ def background_verdict(usage, now, quota, config=ReserveConfig()):
     return "ok"
 
 
+def _only(usage, quotas):
+    """The payload with every other quota removed, so pick_quota cannot choose it."""
+    found = windows(usage)
+    keep = {name: found.get(name) if name in quotas else None for name in _PROVIDER}
+    return {"claude": keep["claude"], "codex": keep["codex"],
+            "antigravity": {"model_pools": {"gemini": keep["agy-gemini"], "3p": keep["agy-3p"]}}}
+
+
+def pick_background(usage, now, quotas, config=ReserveConfig()):
+    """Pure: which of `quotas` may pay for optional work: (quota, "ok") or (None, reason)."""
+    if not isinstance(usage, dict):
+        return None, "telemetry_unavailable"
+    canonical = pick_quota(_only(usage, quotas), now)
+    if canonical is None:
+        return None, "no_quota"
+    eligible = {q for q in quotas if pick_quota(_only(usage, {q}), now) == q
+                and background_verdict(usage, now, q, config) == "ok"}
+    if not eligible:
+        return None, background_verdict(usage, now, canonical, config)
+    return pick_quota(_only(usage, eligible), now), "ok"
+
+
 def schedule(jobs, usage, now, config=ReserveConfig()):
-    """Pure: order `jobs` (manual before watch, otherwise stable) and decide each.
+    """Pure: order `jobs` (approved and manual before watch, otherwise stable) and decide each.
 
     Every job needs the canonical pick; with no qualifying quota all wait
     ("no_quota"). Beyond that only watch jobs can be deferred."""
-    ordered = sorted(jobs, key=lambda j: j.kind != MANUAL)
+    ordered = sorted(jobs, key=lambda j: j.kind not in _PRIORITY)
     quota = pick_quota(usage, now)
     verdict = None if quota is None else background_verdict(usage, now, quota, config)
     plan = Plan()
     for job in ordered:
         if quota is None:
             plan.deferred.append(Decision(job, None, "no_quota"))
-        elif job.kind == MANUAL or verdict == "ok":
+        elif job.kind in _PRIORITY or verdict == "ok":
             plan.run.append(Decision(job, quota, "ok"))
         else:
             plan.deferred.append(Decision(job, None, verdict))

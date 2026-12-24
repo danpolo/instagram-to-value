@@ -10,14 +10,36 @@
 | Read-only planner | **Revision 7 replaces the agy-first answer.** Qualify both agy and Claude Code with verified write/command denial, then pick per launch by QuotaPulse weekly pace and headroom. No Codex or paid API without per-run authorization. The scoped diff/recipe path can still deliver first value. |
 | Trial and qualification | Passive natural-work trials bounded only by a session count N (3–5 low-risk, 10–15 quantitative), never by calendar time. Telegram Keep/Revert, the 15 real-post set, strict isolation for untrusted execution and risky changes. |
 | Scope | One global workflow profile, deterministic checks and exact-key entity dedupe. At most five deep audits per post. Dan maintains the creator roster under `ITV/control/`. Defer repo profiles. Use YouTube only for explicitly submitted links. |
-| Gate 0 | OP-4a, the live Meta.ai scheduled smoke test, runs before the Drive poller and parser are written. |
+| Gate 0 | Cancelled 2026-12-22 (superseded by Muse, see below). |
+
+## Recorded 2026-12-22: Muse check
+
+Dan's words: "about ITV i approve everything as long as its up to date with the new use of muse we established. if it is do everything as you recomended."
+
+| Item | Under the Muse design | Record |
+| --- | --- | --- |
+| **Gate 0 (OP-4a, Meta.ai smoke test)** | Superseded. Muse replaces Meta.ai, and its Doc format was observed on real scheduled runs. | **Cancelled.** Dan the same day: "i think tha meta ai action is irrrelevant now that we use muse." The parser and poller contract is the Muse cutover plan (`server-muse-bridge` `docs/ITV-MUSE-CUTOVER.md` §§1–3). |
+| **Planner canaries (`d-cc87`)** | Applies. Muse changes only post acquisition, not the planner step. | **Approved: canary A.** At most three test launches per harness on included quota. Unblocks the ITV-IMPL-10 live canaries (release gate 2). |
+| **Drive boundary (`d-5add`)** | Applies. Muse writes Google Docs to Drive and ITV reads them. | **Approved: drive B.** A service account with Viewer on ITV's inbox folder alone. Under Muse it is a different private folder. Unblocks the OP-4b remote once Dan creates the account. |
+
+This does not approve the Muse cutover, which keeps its own gate (seven shadow days, then Dan's approval). Where [PLAN](PLAN.md), [GOALS](GOALS.md), [CONTEXT](../CONTEXT.md) or ADRs 0005–0006 name Meta.ai, read the Muse feed; that wording is not yet revised.
+
+### The three remaining choices
+
+Approved 2026-12-22 under the same words: "do everything as you recomended". Each was first checked against the Muse cutover plan, which changes only post acquisition.
+
+| Item | Under the Muse design | Record |
+| --- | --- | --- |
+| **Listicle cap fixture** | Applies. The five-entity cap is in the audit, whatever delivered the post. | **Approved: cap A.** Keep the frozen 15-post set; audit post #58 is the separate cap test (already in `tests/test_audit.py`). |
+| **Session-only trial early check-in** | Applies. Trials observe Dan's own sessions, not the feed. | **Approved: trial A.** The trial-start message has a "Check progress" button showing the current session count, with Keep and Revert. Still no timer. |
+| **Planner launch cap** | Applies. Muse does not touch the planner step. | **Approved: cap 5**, effective only for a harness whose live canary passes. No tuple is qualified yet and `planner.json` is not written. |
+
+Dan's words the same day on models: "i want to use sonnet 5.6 and opus 5.6, for now use the same values that were used for 5.5". The Claude Code canary tuple is now `claude-sonnet-5-6`, medium effort. The agy canary tuple stays `gemini-4-hydrogen-medium`, medium: `agy models` lists no 5.6 id.
+
+### Planner canary run, 2026-12-22 17:13 Israel time: no launch
+
+Both canaries were refused by the planner's own optional-work quota check before any model call, so **neither harness is qualified, 0 of 3 launches are used, and cap 5 cannot be enabled yet**. The agy no-model permission preflight passed. The reserve was not changed. Canary A still stands; rerun both commands when the check allows.
 
 ## Pending authorization and evidence
 
-- **Gate 0 (OP-4a)** is Dan's live run in Meta.ai and Drive. It blocks only lanes ITV-IMPL-11 to 14.
-- **Planner launch cap** is open until lane ITV-IMPL-10 verifies read-only for each harness. Choices: cap 5 (protects quota), cap 10 (covers more cases), or disabled (complex cases defer). Recommendation: 5. Reply `planner pilot: agy=<model>/<effort>, claude=<model>/<effort>, cap=5` (or `cap=10`, or a single qualified harness if only one passes), or `planner pilot: disabled`. No tuple is qualified yet.
-- **Canary launches before the cap exists.** Verifying read-only needs a few real launches. Choices: A, allow at most three per harness on included quota; B, none until Dan sets the cap, which leaves release gate 2 open. Recommendation: A. Reply `canary A` or `canary B`.
-- **Read-only Drive boundary.** `drive.readonly` on Dan's own account can read the whole Drive. Choices: A, Dan's account with the remote rooted at `ITV/` (a client-side limit only, two minutes); B, a service account that is given Viewer on the `ITV/` folder alone (a real Google-side limit, about ten minutes in Google Cloud). Recommendation: B. Needed for OP-4b, not for Gate 0. Reply `drive A` or `drive B`.
 - **Per-change approvals** remain in Telegram and bind the plan version, scope and expiry. Privileged evaluation and Keep/Revert decisions are handled when a live proposal exists.
-- **Listicle cap fixture (#58 vs swapping one of the 15).** PLAN rev 7 cites #3, #18, #21, and #47 to prove the 5-entity cap, but none has more than five new tools. Choices: A, keep the frozen 15-post set and add a separate test using audit post #58 (20-item carousel); B, swap one of the 15 for #58. Recommendation: A (already written into lane ITV-IMPL-5). Reply `cap A` or `cap B`.
-- **Session-only trial early check-in.** Strictly session-counted trials have no timeout if comparable sessions are infrequent. Choices: A, show current session count and let Dan manually trigger Keep/Revert early (still no timer); B, wait strictly for session count N as written. Recommendation: A (lane ITV-IMPL-9 builds B unless told otherwise). Reply `trial A` or `trial B`.

@@ -1,6 +1,6 @@
 """Typed records shared by every ITV lane, and the exact identity rules behind them.
 
-Nothing here knows the Drive text format (Gate 0 has not fixed it): a parser turns a report into
+Nothing here knows the Drive text format: `itv.drive_parser` turns a report into
 `ParsedEntry` objects, and everything downstream starts from those. Pure functions, no I/O.
 """
 import hashlib
@@ -216,6 +216,9 @@ class ParsedEntry:
     details: str = ""          # "On-Screen Details"
     tab: str = ""              # tab and ordinal are provenance, not content
     ordinal: int = 0
+    caption: str = ""          # the full post caption, on one line
+    posted_at: str = ""        # producer's clock without a timezone: display only
+    relevance: str = ""        # backfill only
 
     @property
     def key(self):
@@ -229,9 +232,12 @@ class ParsedEntry:
     def payload(self):
         """The content fields; its hash decides whether a sighting is a new evidence revision."""
         key = self.key
-        return {"url": key.canonical_url if key else self.url, "title": self.title,
-                "creator": self.creator, "media_type": self.media_type, "category": self.category,
-                "scope": self.scope, "summary": self.summary, "details": self.details}
+        fields = {"url": key.canonical_url if key else self.url, "title": self.title,
+                  "creator": self.creator, "media_type": self.media_type, "category": self.category,
+                  "scope": self.scope, "summary": self.summary, "details": self.details}
+        later = {"caption": self.caption, "posted_at": self.posted_at,
+                 "relevance": self.relevance}
+        return fields | {name: value for name, value in later.items() if value}
 
 
 @dataclass(frozen=True)

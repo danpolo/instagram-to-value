@@ -1,0 +1,8 @@
+{
+  "inbox_saved_folder_id": "REPLACE_WITH_SAVED_FOLDER_ID",
+  "inbox_watchlist_folder_id": "REPLACE_WITH_WATCHLIST_FOLDER_ID",
+  "inbox_backfill_folder_id": "REPLACE_WITH_BACKFILL_FOLDER_ID",
+  "service_account_file": "~/.config/instagram-to-value/REPLACE_WITH_KEY_FILE.json",
+  "silence_hours": 30,
+  "manual_link_gap_hours": 36
+}

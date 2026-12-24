@@ -1,0 +1,69 @@
+{
+ "TokenEconomizer": {
+  "summary_quotes": [
+   "TokenEconomizer makes coding agents cheaper to run in the repositories you work in often,"
+  ],
+  "claim_quotes": [
+   {
+    "claim": 1,
+    "quote": "  Our measurement on SWE-Bench tasks: <b>18.4–30.9% lower mean cost</b> across five agent–model"
+   }
+  ],
+  "risk_quotes": [
+   "TokenEconomizer uploads your repository."
+  ],
+  "overlaps": [],
+  "alternatives": [
+   "native compaction"
+  ]
+ },
+ "SkillOpt": {
+  "summary_quotes": [
+   "- **[2026-06-15]** 😴 **SkillOpt-Sleep (preview)** — a nightly offline self-evolution companion for local coding agents (Claude Code / Codex / Copilot): review past sessions, replay recurring tasks, and consolidate validated skills behind a held-out gate. See **[`docs/sleep/README.md`](docs/sleep/README.md)** for what it is, how to use it, and results."
+  ],
+  "claim_quotes": [],
+  "risk_quotes": [],
+  "overlaps": [
+   "skill-creator"
+  ],
+  "alternatives": []
+ },
+ "Fast Jev Compaction": {
+  "summary_quotes": [
+   "Claude Code plugin that replaces the compaction summary with Jev decisions:"
+  ],
+  "claim_quotes": [],
+  "risk_quotes": [
+   "export TYPESAFE_API_KEY=..."
+  ],
+  "overlaps": [],
+  "alternatives": [
+   "compaction summary"
+  ]
+ },
+ "Graphify": {
+  "summary_quotes": [
+   "**One install, any assistant, any OS.** Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, and 20+ more, on macOS, Linux, and Windows: [pick your platform](#install)."
+  ],
+  "claim_quotes": [
+   {
+    "claim": 1,
+    "quote": "**One install, any assistant, any OS.** Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, and 20+ more, on macOS, Linux, and Windows: [pick your platform](#install)."
+   }
+  ],
+  "risk_quotes": [],
+  "overlaps": [],
+  "alternatives": []
+ },
+ "skill-authoring rules": {
+  "summary_quotes": [
+   "* Keep the `SKILL.md` body under 500 lines for optimal performance."
+  ],
+  "claim_quotes": [],
+  "risk_quotes": [],
+  "overlaps": [
+   "skill-creator"
+  ],
+  "alternatives": []
+ }
+}

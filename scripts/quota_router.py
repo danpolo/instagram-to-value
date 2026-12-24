@@ -83,7 +83,9 @@ def fetch_usage(url=DEFAULT_URL, token_path=DEFAULT_TOKEN_PATH, timeout=20):
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read())
     except Exception as e:
-        print(f"[quota_router] WARNING: no usage from {url}: {e}", file=sys.stderr)
+        # A ValueError can quote the token (a malformed one is refused as a header value).
+        reason = type(e).__name__ if isinstance(e, ValueError) else e
+        print(f"[quota_router] WARNING: no usage from {url}: {reason}", file=sys.stderr)
         return None
 
 

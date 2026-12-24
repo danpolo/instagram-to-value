@@ -1,0 +1,41 @@
+﻿ITV saved 2026-01-10 06:00
+Metadata header
+Source: synthetic
+Period checked: 2026-01-09 06:00 to 2026-01-10 06:00 (Asia/Jerusalem)
+Posts scanned: 3 on 1 page(s)
+Gap: synthetic unchecked period.
+
+1. Sample tool 1
+Link: https://www.instagram.com/reel/SynReelAAA1/
+Creator: @synthetic_1
+Media Type: Reel
+Category: 
+Scope: 
+Summary: Summary 1.
+On-Screen Details: 
+Posted At: 2026-01-01 10:00:00
+Caption: Caption 1.
+
+
+2. Sample tool 2
+Link: https://www.instagram.com/p/SynPostBBB2/
+Creator: @synthetic_2
+Media Type: Carousel
+Category: 
+Scope: 
+Summary: 
+On-Screen Details: 
+Posted At: 2026-01-02 10:00:00
+Caption: Caption 2.
+
+
+3. Sample tool 3
+Link: https://www.instagram.com/tv/SynTvCCC3/
+Creator: @synthetic_3
+Media Type: Post
+Category: 
+Scope: 
+Summary: Summary 3.
+On-Screen Details: 
+Posted At: 2026-01-03 10:00:00
+Caption: Caption 3.

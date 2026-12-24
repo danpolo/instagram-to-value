@@ -1,0 +1,783 @@
+#!/usr/bin/env python3
+"""The Saved pilot: one bounded pass from Drive reports to dispositions, approved changes and
+trials (PLAN rev 7 § Runtime entry points). Operator steps: docs/itv-pilot.md.
+
+    itv_pilot.py run [--max-posts N]     # one pass, for cron; a second pass at once does nothing
+    itv_pilot.py bot                     # the one Telegram consumer, with every lane's buttons
+    itv_pilot.py status                  # every selected post: its disposition or why it waits
+    itv_pilot.py check                   # what is still missing before the first pass (read-only)
+    itv_pilot.py observe FILE...         # session metadata (JSON) into the open trials, by hand
+    itv_pilot.py canary claude|agy       # the planner's live read-only check (one model launch)
+
+A pass is, in order: read and store new reports; refresh the workflow profile; apply what Dan
+approved; read the finished sessions in the harness logs into the open trials (metadata only); carry
+out Keep, Revert and stops (these and the applies are never held back by quota: a restore must not
+wait); answer his "change the plan" notes with a new version to approve, or why not (no model);
+report expired requests and, where he tapped "Ask again", send a new version or why not (no model);
+research the selected posts that QuotaPulse allows; ask about at most one change. Watchlist posts are
+stored and not processed. The pass only queues messages; the bot sends them. Every step is safe to
+run again. A failed step makes the pass exit non-zero and is told to Dan once, and once more if it
+fails again after it has worked. Posts he waits for that are held for want of quota or usage data
+count as a failed step, told at most once a day.
+"""
+import argparse
+import fcntl
+import json
+import os
+import sys
+import time
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
+
+_HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(_HERE.parent), str(_HERE)]
+
+import itv_bot  # noqa: E402
+from itv import (approval, audit, drive_intake, intake, passive_trial, planner,  # noqa: E402
+                 pointers, proposal, session_records, workflow_change, workflow_profile as wp)
+from itv.change_plan import EVALUATION  # noqa: E402
+from itv.quota import MANUAL, WATCH, Job, schedule  # noqa: E402
+from itv.records import EntityType, Lifecycle, ParsedEntry, utc_iso  # noqa: E402
+from itv.registry import Registry  # noqa: E402
+from itv.routes import Config, Ledger, RouteDeferred, Routes, http_send  # noqa: E402
+from itv.telegram_workflow import queue_message  # noqa: E402
+from quota_router import fetch_usage, pick_quota  # noqa: E402
+from secrets_lib import DEFAULT_SECRETS, load_secret  # noqa: E402
+
+DEFAULT_DATA_DIR = itv_bot.DEFAULT_DB.parent       # the bot, the pilot and the planner share it
+NAMESPACE = "pilot"
+MAX_POSTS = 20                  # research jobs per pass; the rest follow on the next
+PROPOSAL_ATTEMPTS = 3           # repositories looked up per pass (GitHub allows 60 calls an hour)
+_OPEN = ("pending", "in_flight", "uncertain")
+_CLOCK = "%H:%M:%S"
+_ISRAEL = ZoneInfo("Asia/Jerusalem")
+
+
+def callbacks():
+    """Every lane's Telegram buttons, for the single consumer."""
+    return {**approval.callbacks(), **passive_trial.callbacks()}
+
+
+def _approvals(registry):
+    """The newest version of every approval request."""
+    with registry.transaction() as conn:
+        return [dict(row) for row in conn.execute(
+            "SELECT * FROM approval a WHERE version ="
+            " (SELECT max(version) FROM approval WHERE plan_id = a.plan_id) ORDER BY id")]
+
+
+def _to_propose(registry):
+    """[(entity, its last proposal outcome)] for every shortlisted change not asked about yet."""
+    asked = {row["entity_id"] for row in _approvals(registry)}
+    with registry.transaction() as conn:
+        shortlisted = [row[0] for row in conn.execute(
+            "SELECT entity_id FROM audit a WHERE disposition = 'shortlist' AND id ="
+            " (SELECT max(id) FROM audit WHERE entity_id = a.entity_id) ORDER BY id")]
+    found = []
+    for entity_id in shortlisted:
+        entity = registry.get_entity(entity_id)
+        if entity_id in asked or not entity or entity["lifecycle"] != Lifecycle.UNTRIED:
+            continue
+        last = proposal.last_outcome(registry, entity_id)
+        if (last and last["status"] in ("no_recipe", "refused")
+                and last["at"] >= audit.latest_audit(registry, entity_id)["at"]):
+            continue
+        found.append((entity, last))
+    return found
+
+
+def _minutes(seconds):
+    return f"{int(seconds) // 60:02d}:{int(seconds) % 60:02d}"
+
+
+class Progress:
+    def __init__(self, total):
+        self.total, self.done, self.began = total, 0, time.monotonic()
+
+    def step(self, what):
+        self.done += 1
+        spent = time.monotonic() - self.began
+        left = spent / self.done * (self.total - self.done)
+        print(f"[{self.done}/{self.total} | {100 * self.done / self.total:.1f}% | elapsed "
+              f"{_minutes(spent)} | ETA {_minutes(left)}] {what}", flush=True)
+
+
+class Pass:
+    """One `run`. Everything outside the data directory and the home is injected."""
+
+    def __init__(self, registry, data_dir, *, secrets, drive_run, routes, now, usage, home,
+                 command_run, isolation, probe, host):
+        self.registry, self.data_dir, self.secrets = registry, data_dir, secrets
+        self.drive_run, self.routes, self.now, self.usage = drive_run, routes, now, usage
+        self.home, self.command_run, self.isolation = home, command_run, isolation
+        self.probe, self.host = probe, host
+        self.backlog_until = None
+        self.failed = 0
+
+    # --- telling -----------------------------------------------------------------------------
+
+    def tell(self, key, text):
+        queue_message(self.registry, f"{NAMESPACE}:{key}", text)
+
+    def report(self, key, kind, text):
+        """Tell Dan once per episode: a problem that comes back after `worked` is told again."""
+        self.failed += 1
+        since = self.registry.get_state(NAMESPACE, f"failing:{key}")
+        if not since:
+            since = self.now().isoformat()
+            self.registry.set_state(NAMESPACE, f"failing:{key}", since)
+        self.tell(f"error:{key}:{kind}:{since}", text)
+
+    def worked(self, key):
+        if self.registry.get_state(NAMESPACE, f"failing:{key}"):
+            self.registry.set_state(NAMESPACE, f"failing:{key}", None)
+
+    def fail(self, what, error, key, text):
+        """Only the error's type and place leave here: its message may quote private values."""
+        frames = traceback.extract_tb(error.__traceback__)
+        where = " < ".join(f"{Path(f.filename).name}:{f.lineno}" for f in reversed(frames[-4:]))
+        print(f"FAILED {what}: {type(error).__name__} at {where}", flush=True)
+        self.report(key, type(error).__name__, text)
+
+    def step(self, name, action):
+        print(f"{self.now().astimezone():{_CLOCK}} {name}", flush=True)
+        try:
+            action()
+            self.worked(name)
+        except Exception as error:
+            self.fail(name, error, name,
+                      f"The pilot step '{name}' failed ({type(error).__name__}). It runs again "
+                      "on the next pass; see the pilot log.")
+
+    def wait(self, post_id, reason):
+        self.registry.set_state(NAMESPACE, f"waiting:{post_id}", reason)
+
+    # --- intake ------------------------------------------------------------------------------
+
+    def read_reports(self):
+        config = drive_intake.load_config(self.data_dir / "drive.json")
+        self.backlog_until = config.backlog_until
+        if config.backlog_until is None and all(
+                load_secret(name, self.secrets)
+                for name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_CHAT_ID")):
+            print("FAILED intake: backlog_until is not set", flush=True)
+            self.report("backlog", "unset",
+                        "No report was read: set backlog_until in drive.json, or every old post "
+                        "would send you a result. The running bot picks the change up.")
+            return
+        self.worked("backlog")
+        result = drive_intake.poll(config, self.registry, run=self.drive_run, now=self.now(),
+                                   workdir=self.data_dir / "drive")
+        for document in result.documents:
+            try:
+                intake.ingest(self.registry, document)
+                self.worked(f"doc:{document.doc_id}")
+            except Exception as error:
+                self.fail("a report", error, f"doc:{document.doc_id}",
+                          f"A {document.stream} report could not be stored "
+                          f"({type(error).__name__}). It will be read again.")
+        print(f"  {len(result.documents)} report(s) read, {len(result.gaps)} read gap(s)",
+              flush=True)
+
+    # --- the profile -------------------------------------------------------------------------
+
+    def profile(self):
+        """The refreshed workflow profile's text, or None (told) when it cannot be trusted."""
+        path = wp.profile_path(self.data_dir)
+        try:
+            wp.refresh_profile(path, self.registry, now=self.now(), probe=self.probe,
+                               home=self.home, host=self.host)
+            text = path.read_text(encoding="utf-8")
+            self.worked("profile")
+            return text
+        except (wp.ProfileError, OSError, UnicodeDecodeError) as error:
+            self.fail("workflow profile", error, "profile",
+                      f"The workflow profile failed its check, so research and proposals wait. "
+                      f"Fix {path.name} in the ITV data directory.")
+            return None
+
+    # --- approved changes and trials ---------------------------------------------------------
+
+    def apply_approved(self):
+        for intent in self.registry.intents(kind=approval.APPROVED_KIND):
+            payload = intent["payload"]
+            try:
+                self._apply(intent, payload)
+                self.worked(f"apply:{payload['effect_key']}")
+            except approval.NotApproved:
+                if self.registry.claim_intent(intent["key"]):
+                    self.registry.settle_intent(intent["key"], "failed", {"error": "not approved"})
+                self.tell(f"not_approved:{payload['effect_key']}",
+                          f"{payload['plan_id']} v{payload['version']} was not applied: its "
+                          "approval no longer stands (it expired or the plan changed). Nothing "
+                          "was changed.")
+            except Exception as error:
+                self.fail(payload["plan_id"], error, f"apply:{payload['effect_key']}",
+                          f"{payload['plan_id']} v{payload['version']} could not be applied "
+                          f"({type(error).__name__}). Check the pilot log before anything else.")
+
+    def _apply(self, intent, payload):
+        plan_id, plan_hash = payload["plan_id"], payload["plan_hash"]
+        if payload["scope"] == EVALUATION:
+            if intent["state"] not in _OPEN:
+                return
+            outcome = workflow_change.run_isolated(
+                self.registry, plan_id, plan_hash, isolation=self.isolation, home=self.home,
+                now=self.now())
+            if outcome.status != workflow_change.BUSY:
+                self.tell(f"evaluation:{payload['effect_key']}:{outcome.status}",
+                          f"Evaluation of {plan_id}: {outcome.status}. {outcome.reason}".strip())
+            return
+        if intent["state"] in _OPEN:
+            workflow_change.apply_change(self.registry, plan_id, plan_hash, home=self.home,
+                                         run=self.command_run, now=self.now())
+        record = workflow_change.trace(self.registry, payload["effect_key"])
+        if record and record["state"] == workflow_change.APPLIED:
+            self._start_trial(payload["effect_key"])
+
+    def _start_trial(self, effect_key):
+        """Also after a crash between the apply and here: both calls are safe to repeat."""
+        trial_id = passive_trial.start_trial(self.registry, effect_key, now=self.now())
+        with self.registry.transaction() as conn:
+            trial = conn.execute(
+                "SELECT t.state, t.result_json, a.plan_json FROM trial t"
+                " JOIN approval a ON a.id = t.approval_id WHERE t.id = ?", (trial_id,)).fetchone()
+        if trial["state"] != passive_trial.OBSERVING or "smoke" in json.loads(trial["result_json"]):
+            return
+        plan = approval.ChangePlan.from_json(trial["plan_json"])
+        passed = passive_trial._still_applied(plan, self.home) and self._skills_load(plan)
+        passive_trial.record_smoke(
+            self.registry, trial_id, passed,
+            f"{'approved files are in place' if passed else 'the approved change is not in place'}"
+            " (file check only; no harness session was started)")
+
+    def _skills_load(self, plan):
+        """A skill enabled for Claude must be readable through its link."""
+        for change in plan.changes:
+            name = change.path.removeprefix("~/agent-skills/skills/").removesuffix("/SKILL.md")
+            if change.path != f"~/agent-skills/skills/{name}/SKILL.md" or "/" in name:
+                continue
+            enabled = self.home / "agent-skills/config/active-skills/claude.txt"
+            link = self.home / ".claude/skills" / name / "SKILL.md"
+            if name in enabled.read_text().split() and not link.is_file():
+                return False
+        return True
+
+    def collect_sessions(self):
+        found = session_records.collect_open(self.registry, self.home, now=self.now())
+        for trial_id, status in found.items():
+            print(f"  trial {trial_id}: {status.observed}/{status.target} comparable, "
+                  f"{status.unknown} unknown, {status.state}", flush=True)
+
+    def process_trials(self):
+        passive_trial.process(self.registry, home=self.home, run=self.command_run, now=self.now())
+
+    # --- notes on a card ---------------------------------------------------------------------
+
+    def revise_plans(self):
+        waiting = {}
+        for intent in self.registry.intents(state="pending", kind=approval.REVISION_KIND):
+            payload = intent["payload"]
+            waiting.setdefault((payload["plan_id"], payload["version"]), []).append(intent)
+        for (plan_id, version), intents in waiting.items():
+            key = f"revise:{plan_id}:v{version}"
+            try:
+                outcome = proposal.revise(self.registry, intents, home=self.home, now=self.now())
+                self.worked(key)
+                print(f"  revision of {plan_id} v{version}: {outcome}", flush=True)
+            except Exception as error:
+                self.fail(key, error, key,
+                          f"Your note on {plan_id} v{version} could not be turned into a revision "
+                          f"({type(error).__name__}). It is tried again on the next pass.")
+
+    # --- research ----------------------------------------------------------------------------
+
+    def _selected(self):
+        with self.registry.transaction() as conn:
+            return [dict(row) for row in conn.execute(
+                "SELECT p.*, EXISTS (SELECT 1 FROM post_evidence e WHERE e.post_id = p.id"
+                " AND e.bot_update_id IS NOT NULL) AS submitted"
+                " FROM post p WHERE p.selected = 1 ORDER BY p.id")]
+
+    def _jobs(self):
+        """{job id: (Job, post id or None)} for everything that still needs research."""
+        jobs = {}
+        picks = self.registry.intents(kind="audit_request")
+        if any(i["state"] in _OPEN for i in picks):
+            jobs["picks"] = (Job("picks", MANUAL), None)
+        for post in self._selected():
+            evidence = self.registry.current_evidence(post["id"])
+            if not evidence:
+                continue
+            if post["disposition"] and self.registry.get_state(NAMESPACE,
+                                                              f"done:{evidence['id']}"):
+                continue
+            backlog = bool(self.backlog_until and not post["submitted"]
+                           and post["selected_at"] <= self.backlog_until)
+            jobs[f"post:{post['id']}"] = (Job(f"post:{post['id']}", WATCH if backlog else MANUAL),
+                                          post["id"])
+        return jobs
+
+    def _known(self, text):
+        """Installed tools are recognised in a post even when the model misses them."""
+        profile = wp.parse_profile(text)
+        section = profile.sections.get(wp.TOOLS)
+        return {row["Name"]: EntityType.TOOL for row in (section.rows if section else ())
+                if row["State"] == "active"}
+
+    def research(self, text, max_posts):
+        jobs = self._jobs()
+        if not jobs:
+            self.worked("quota")
+            return
+        try:
+            usage = self.usage()
+        except Exception:
+            usage = None
+        if isinstance(usage, dict):
+            plan = schedule([job for job, _ in jobs.values()], usage, utc_iso(self.now()))
+            run, deferred = plan.run, plan.deferred
+        else:
+            run, deferred = [], []
+            for job, post_id in jobs.values():
+                if post_id:
+                    self.wait(post_id, "quota telemetry is unavailable")
+        # Backlog and watch jobs wait for spare quota by design; Dan is waiting for the rest.
+        if isinstance(usage, dict):
+            held, why = [d.job for d in deferred], "QuotaPulse shows no usable quota"
+        else:
+            held, why = [job for job, _ in jobs.values()], "QuotaPulse gave no usage data"
+        self._held_for_quota(sum(job.kind != WATCH for job in held), why)
+        for decision in deferred:
+            post_id = jobs[decision.job.id][1]
+            if post_id:
+                self.wait(post_id, f"quota: {decision.reason.replace('_', ' ')}")
+        chosen = [jobs[d.job.id][1] for d in run if jobs[d.job.id][1]]
+        chosen, over = self._in_turn(chosen, jobs, max_posts)
+        for post_id in over:
+            self.wait(post_id, "the pass reached its post limit")
+        print(f"  {len(chosen)} post(s) to research, {len(jobs) - len(chosen)} other job(s) "
+              "waiting or separate", flush=True)
+
+        ready, progress = [], Progress(2 * len(chosen))
+        known, blocked = self._known(text), False
+        for post_id in chosen:         # read every post first, so a rebuttal is on file early
+            url = self.registry.get_post(post_id)["canonical_url"]
+            evidence = self.registry.current_evidence(post_id)
+            try:
+                if blocked:
+                    raise RouteDeferred({})
+                pointers.register(self.registry, ParsedEntry(**evidence["fields"]),
+                                  post_id=post_id, evidence_id=evidence["id"],
+                                  complete=self.routes.complete, known=known)
+                ready.append((post_id, evidence["id"]))
+            except RouteDeferred as deferred:
+                if deferred.post_caused:    # this post's own doing: the next one is still read
+                    self._tried(post_id)
+                    self.wait(post_id, "no usable model answer for this post")
+                    self.tell(f"unusable:{self.now():%Y-%m-%d}",
+                              "Some posts got no usable answer from the model (too long, or a "
+                              "reply in the wrong shape). They are retried on later passes; "
+                              "`status` lists them.")
+                    progress.step(f"read {url}")
+                    continue
+                if not blocked:     # only this one was tried; the rest keep their place
+                    self._tried(post_id, ended_reads=True)
+                blocked = True
+                self.wait(post_id, "no model route is available")
+                self.tell(f"no_route:{self.now():%Y-%m-%d}",
+                          "Research is waiting: no model route is available. It is retried on "
+                          "every pass; check the API keys and limits if this repeats.")
+            except Exception as error:
+                self._post_failed(post_id, url, error)
+            progress.step(f"read {url}")
+        for post_id, evidence_id in ready:
+            url = self.registry.get_post(post_id)["canonical_url"]
+            try:
+                result = audit.audit_post(self.registry, post_id, routes=self.routes,
+                                          profile_text=text, now=self.now(), home=self.home)
+                if result.deferred:
+                    self._tried(post_id)
+                    self.wait(post_id, "search, fetch or model capacity")
+                    self.tell(f"capacity:{self.now():%Y-%m-%d}",
+                              "Some research is waiting for search or model capacity. It is "
+                              "retried on every pass.")
+                else:
+                    self.registry.set_state(NAMESPACE, f"done:{evidence_id}", True)
+                    self.registry.set_state(NAMESPACE, f"tried:{post_id}", None)
+                    self.worked(f"post:{post_id}")
+            except Exception as error:
+                self._post_failed(post_id, url, error)
+            progress.step(f"audit {url}")
+        if any(d.job.id == "picks" for d in run):
+            self._picks(text)
+
+    def _held_for_quota(self, count, why):
+        """A failed step, as in `report`, but told once a day for as long as it lasts, and not
+        again on a day already told when it comes back."""
+        if not count:
+            self.worked("quota")
+            return
+        self.failed += 1
+        since = self.registry.get_state(NAMESPACE, "failing:quota")
+        if not since:
+            since = self.now().isoformat()
+            self.registry.set_state(NAMESPACE, "failing:quota", since)
+        began = datetime.fromisoformat(since).astimezone(_ISRAEL)
+        print(f"FAILED research: {count} job(s) held, {why}", flush=True)
+        self.tell(f"error:quota:{self.now():%Y-%m-%d}",
+                  f"Research is waiting: {why}. {count} item(s) you are waiting for are held "
+                  f"(since {began:%Y-%m-%d %H:%M} Israel time). It is retried on every pass; "
+                  "`itv_pilot.py check` shows the quota state and `status` the posts.")
+
+    def _in_turn(self, chosen, jobs, limit):
+        """(this pass's posts, the rest). Never-tried new posts go first, then Dan's own links
+        that failed, then the never-tried backlog, then the other failures, longest untried
+        first. His failing links never take the last place from a post never tried. One whose
+        retry ended the model reads keeps its place in the pass, but is read with the other
+        failures. Without a backlog to pass, all failures take turns."""
+        tried = {p: self.registry.get_state(NAMESPACE, f"tried:{p}") or "" for p in chosen}
+        submitted = {post["id"] for post in self._selected() if post["submitted"]}
+        backlog = {p for p in chosen
+                   if not tried[p] and jobs[f"post:{p}"][0].kind == WATCH}
+
+        def turn(post_id):
+            if not tried[post_id]:
+                return (2 if post_id in backlog else 0), ""
+            return (1 if backlog and post_id in submitted else 3), tried[post_id]
+
+        def reading(post_id):
+            if tried[post_id] and self.registry.get_state(NAMESPACE, f"ends_reads:{post_id}"):
+                return 3, tried[post_id]
+            return turn(post_id)
+
+        ordered = sorted(chosen, key=turn)
+        run = ordered[:limit]
+        never = [p for p in ordered if not tried[p]]
+        if run and never and all(tried[p] for p in run):
+            run[-1] = never[0]
+        return sorted(run, key=reading), [p for p in ordered if p not in run]
+
+    def _tried(self, post_id, ended_reads=False):
+        """It did not get through: it goes behind the posts that have waited longer."""
+        again = ended_reads and self.registry.get_state(NAMESPACE, f"tried:{post_id}")
+        self.registry.set_state(NAMESPACE, f"ends_reads:{post_id}", True if again else None)
+        self.registry.set_state(NAMESPACE, f"tried:{post_id}", utc_iso(self.now()))
+
+    def _post_failed(self, post_id, url, error):
+        self._tried(post_id)
+        self.wait(post_id, f"it failed ({type(error).__name__})")
+        self.fail(url, error, f"post:{post_id}",
+                  f"{url} could not be processed ({type(error).__name__}). It will be tried "
+                  "again.")
+
+    def _picks(self, text):
+        audit.run_requests(self.registry, routes=self.routes, profile_text=text, now=self.now(),
+                           home=self.home)
+
+    def announce_picks(self):
+        """From the stored outcomes, so a crash after the research loses nothing."""
+        for intent in self.registry.intents(kind="audit_request"):
+            if intent["state"] not in ("done", "failed"):
+                continue
+            entity = self.registry.get_entity(intent["payload"]["entity_id"])
+            found = entity and audit.latest_audit(self.registry, entity["id"])
+            if not found:       # merged away; the survivor's own audit has the details
+                url = self.registry.get_post(intent["payload"]["post_id"])["canonical_url"]
+                disposition = (intent["result"] or {}).get("disposition")
+                self.tell(f"picked:{intent['key']}",
+                          f"Your pick from {url} is the same as another entry and was merged "
+                          "into it. " + (f"Result: {disposition.replace('_', ' ')}." if disposition
+                                         else "It was not researched separately."))
+                continue
+            reasons = found["findings"]["verdict"]["reasons"]
+            self.tell(f"picked:{intent['key']}",
+                      f"Researched your pick {entity['display_name']}: "
+                      f"{found['disposition'].replace('_', ' ')}\n{'; '.join(reasons)}"[:1000])
+
+    # --- asking about a change ---------------------------------------------------------------
+
+    def report_expired(self):
+        # The key differs from the button-less message of earlier versions, so a request already
+        # reported that way gets the button once.
+        for row in _approvals(self.registry):
+            if row["decision"] == "pending" and row["expires_at"] <= utc_iso(self.now()):
+                buttons = approval.again_buttons(self.registry, row)
+                queue_message(
+                    self.registry, f"{NAMESPACE}:expired-again:{row['id']}",
+                    f"The request for {row['plan_id']} v{row['version']} expired without an "
+                    "answer. Nothing was changed."
+                    + (" Tap Ask again for a new card to approve." if buttons else ""), buttons)
+
+    def _card_open(self):
+        return any(r["decision"] == "pending" and r["expires_at"] > utc_iso(self.now())
+                   for r in _approvals(self.registry))
+
+    def ask_again(self):
+        """Dan's "Ask again" taps, oldest first, one new card at most. The rest stay queued."""
+        for intent in self.registry.intents(state="pending", kind=approval.AGAIN_KIND):
+            if self._card_open():
+                return
+            payload = intent["payload"]
+            key = f"again:{payload['plan_id']}:v{payload['version']}"
+            try:
+                outcome = proposal.ask_anew(self.registry, intent, home=self.home, now=self.now())
+                self.worked(key)
+                print(f"  {payload['plan_id']} v{payload['version']} asked again: {outcome}",
+                      flush=True)
+            except Exception as error:
+                self.fail(key, error, key,
+                          f"{payload['plan_id']} v{payload['version']} could not be asked again "
+                          f"({type(error).__name__}). It is tried again on the next pass.")
+
+    def propose(self, attempts=PROPOSAL_ATTEMPTS):
+        """At most one card waiting for Dan at a time, and one new one per pass."""
+        if self._card_open():
+            return
+        queue = [(last["at"] if last else "", entity["id"])
+                 for entity, last in _to_propose(self.registry)
+                 if proposal.retry_due(self.registry, entity["id"], self.now())]
+        for _, entity_id in sorted(queue, key=lambda item: item[0])[:attempts]:
+            outcome = proposal.propose_change(self.registry, entity_id, routes=self.routes,
+                                              home=self.home, now=self.now())
+            print(f"  proposal for entity {entity_id}: {outcome.status}", flush=True)
+            if outcome.status == "proposed":
+                return
+
+    # --- the whole pass ----------------------------------------------------------------------
+
+    def run(self, max_posts):
+        self.step("read reports", self.read_reports)
+        if self.backlog_until is None:       # intake may have been refused or have failed
+            try:
+                self.backlog_until = drive_intake.load_config(
+                    self.data_dir / "drive.json").backlog_until
+            except (OSError, ValueError):
+                pass                         # reported by the intake step
+        profile = []
+        self.step("workflow profile", lambda: profile.append(self.profile()))
+        self.step("approved changes", self.apply_approved)
+        self.step("session records", self.collect_sessions)
+        self.step("trials", self.process_trials)
+        self.step("plan revisions", self.revise_plans)
+        self.step("expired requests", self.report_expired)
+        self.step("asked again", self.ask_again)
+        if profile and profile[0] is not None:
+            self.step("research", lambda: self.research(profile[0], max_posts))
+            self.step("announce picks", self.announce_picks)
+            self.step("proposals", self.propose)
+        print(f"pass finished: {self.failed} failure(s)", flush=True)
+        return 1 if self.failed else 0
+
+
+def status(registry):
+    with registry.transaction() as conn:
+        posts = [dict(row) for row in conn.execute(
+            "SELECT * FROM post WHERE selected = 1 ORDER BY id")]
+    for post in posts:
+        if post["disposition"]:
+            state = post["disposition"].replace("_", " ")
+        elif registry.current_evidence(post["id"]):
+            reason = registry.get_state(NAMESPACE, f"waiting:{post['id']}", "the next pass")
+            state = f"waiting: {reason}"
+        elif post["platform"] == "instagram":
+            state = "waiting: not in a report yet"
+        else:
+            state = "waiting: videos are not researched in the pilot"
+        print(f"{post['canonical_url']}  {state}")
+    print(f"{len(posts)} selected post(s), "
+          f"{sum(bool(p['disposition']) for p in posts)} with a disposition")
+    for entity, last in _to_propose(registry):
+        if last and last["status"] == "fetch_failed" and "retry_at" in last:
+            retry = datetime.fromisoformat(last["retry_at"]).astimezone(_ISRAEL)
+            print(f"{entity['display_name']}: repository could not be fetched ({last['tries']} "
+                  f"time(s)), next try after {retry:%Y-%m-%d %H:%M} Israel time")
+
+
+def check(data_dir, secrets_path, *, usage, now, transport):
+    """Print what is still missing before the first pass: names and states, never a value. Reads
+    files and asks QuotaPulse and SearXNG; sends no message and writes nothing. 1 if anything is."""
+    gaps = []
+
+    def line(name, state, missing=False):
+        if missing:
+            gaps.append(name)
+            state = f"MISSING ({state})"
+        print(f"{name}: {state}")
+
+    config = None
+    try:
+        config = drive_intake.load_config(data_dir / "drive.json")
+        unfilled = any(f.startswith("REPLACE_WITH") for f in config.folders.values())
+        line("drive.json", "the example's folder ids are still in it" if unfilled else "ok",
+             unfilled)
+    except FileNotFoundError:
+        line("drive.json", "not there", True)
+    except (OSError, ValueError) as error:
+        line("drive.json", f"cannot be used: {type(error).__name__}", True)
+    if config is None:
+        line("service account file", "drive.json was not read", True)
+    elif (os.path.isfile(config.service_account_file)
+          and os.access(config.service_account_file, os.R_OK)):
+        line("service account file", "ok")
+    else:
+        line("service account file", "no readable file at the path in drive.json", True)
+
+    bot_keys = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_CHAT_ID")
+    names = (*bot_keys, "TELEGRAM_ALLOWED_USER_ID", "GEMINI_API_KEY", "OPENROUTER_API_KEY",
+             "TAVILY_API_KEY")
+    try:
+        found = {name: bool(load_secret(name, secrets_path)) for name in names}
+    except (OSError, UnicodeDecodeError) as error:
+        line("secrets file", f"cannot be read: {type(error).__name__}", True)
+        found = dict.fromkeys(names, False)
+    for name in names:
+        if name in bot_keys and not found[name]:
+            line(name, "the bot needs it", True)
+        else:
+            line(name, "set" if found[name] else "not set")
+    model = found["GEMINI_API_KEY"] or found["OPENROUTER_API_KEY"]
+    line("model key", "ok" if model else "set GEMINI_API_KEY or OPENROUTER_API_KEY", not model)
+
+    if config and config.backlog_until:
+        line("backlog_until", "set")
+    elif all(found[name] for name in bot_keys):
+        line("backlog_until", "set it in drive.json, or no report is read", True)
+    else:
+        line("backlog_until", "not needed without a bot")
+
+    try:
+        data = usage()
+        if not isinstance(data, dict):
+            line("QuotaPulse usage", "no answer; see ~/.quotapulse/.bridge_token and the bridge",
+                 True)
+        elif pick_quota(data, utc_iso(now())) is None:
+            line("QuotaPulse usage", "it answers, with no usable quota", True)
+        else:
+            line("QuotaPulse usage", "ok")
+    except Exception as error:
+        line("QuotaPulse usage", f"cannot be used: {type(error).__name__}", True)
+
+    wrong = _searxng_problem(transport)
+    line("SearXNG", wrong or "answers with JSON")
+    if not wrong:
+        line("search", "ok, SearXNG")
+    elif found["TAVILY_API_KEY"]:
+        line("search", "ok, Tavily only")
+    else:
+        line("search", "start SearXNG or set TAVILY_API_KEY", True)
+
+    print(f"{len(gaps)} item(s) missing before the first pass" if gaps else "nothing missing")
+    return 1 if gaps else 0
+
+
+def _searxng_problem(transport):
+    """None when SearXNG answers as the pass needs it, else what is wrong. Not through `Routes`,
+    which writes its usage ledger."""
+    config = Config()
+    url = f"{config.searxng_url}?{urlencode({'q': 'test', 'format': 'json'})}"
+    try:
+        response = transport("GET", url, {}, None, None, config.fetch_timeout_s,
+                             config.max_response_bytes)
+    except Exception as error:
+        return f"no answer ({type(error).__name__})"
+    if response.status != 200:
+        return f"answers http {response.status}, not JSON"
+    try:
+        data = json.loads(response.body)
+        results = data["results"]
+    except (ValueError, KeyError, TypeError):
+        results = None
+    if not isinstance(results, list):
+        return "answers, but not with JSON results"
+    if not results and data.get("unresponsive_engines"):
+        return "answers, but its search engines do not"
+    return None
+
+
+def observe(registry, files):
+    sessions = []
+    for name in files:
+        data = json.loads(Path(name).read_text(encoding="utf-8"))
+        sessions += data if isinstance(data, list) else [data]
+    with registry.transaction() as conn:
+        trials = [row[0] for row in conn.execute(
+            "SELECT id FROM trial WHERE state IN (?, ?, ?) ORDER BY id",
+            (passive_trial.OBSERVING, passive_trial.AWAITING, passive_trial.KEEP_REQUESTED))]
+    for trial_id in trials:
+        for meta in sessions:
+            passive_trial.observe_session(registry, trial_id, meta)
+        found = passive_trial.status(registry, trial_id)
+        print(f"trial {trial_id}: {found.observed}/{found.target} comparable, "
+              f"{found.unknown} unknown, {found.state}")
+    print(f"{len(sessions)} session(s) into {len(trials)} open trial(s)")
+
+
+def _parser():
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
+    common.add_argument("--secrets", default=str(DEFAULT_SECRETS))
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("run", parents=[common], help="one bounded pass")
+    run.add_argument("--max-posts", type=int, default=MAX_POSTS)
+    commands.add_parser("bot", parents=[common], help="the Telegram consumer")
+    commands.add_parser("status", parents=[common], help="where every selected post stands")
+    commands.add_parser("check", parents=[common], help="what is missing before the first pass")
+    commands.add_parser("observe", parents=[common], help="record sessions for open trials"
+                        ).add_argument("files", nargs="+")
+    commands.add_parser("canary", parents=[common], help="planner read-only check"
+                        ).add_argument("harness", choices=planner.HARNESSES)
+    return parser
+
+
+def main(argv=None, *, drive_run=drive_intake.run_rclone, routes=None, now=None,
+         usage=fetch_usage, home=None, command_run=None, isolation=None, probe=wp.run_probe,
+         host=wp.host_facts, run=None, transport=http_send):
+    """The keyword arguments replace the outside world in tests; `run` is the planner's runner."""
+    args = _parser().parse_args(argv)
+    data_dir = Path(args.data_dir).expanduser().resolve()
+    clock = now or (lambda: datetime.now(timezone.utc))
+    if args.command == "canary":
+        options = {"usage": usage, "now": lambda: clock().isoformat()}
+        if run:
+            options["run"] = run
+        return planner.main(["--canary", args.harness, "--data-dir", str(data_dir)], **options)
+    if args.command == "check":            # before anything here creates a file
+        return check(data_dir, args.secrets, usage=usage, now=clock, transport=transport)
+    database = data_dir / "registry.sqlite"
+    if args.command == "bot":
+        itv_bot.main(["--db", str(database), "--secrets", args.secrets], callbacks=callbacks())
+        return 0
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    with (data_dir / "pilot.lock").open("a") as lock:
+        if args.command == "run":
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("another pass is still running; nothing done")
+                return 0
+        with Registry(database) as registry:
+            if args.command == "status":
+                status(registry)
+                return 0
+            if args.command == "observe":
+                observe(registry, args.files)
+                return 0
+            routes = routes or Routes(
+                ledger=Ledger(data_dir / "routes.sqlite"),
+                load_secret=lambda name: load_secret(name, args.secrets))
+            return Pass(registry, data_dir, secrets=args.secrets, drive_run=drive_run,
+                        routes=routes, now=clock, usage=usage,
+                        home=Path.home() if home is None else Path(home),
+                        command_run=command_run, isolation=isolation or
+                        workflow_change.Bubblewrap(), probe=probe, host=host
+                        ).run(args.max_posts)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

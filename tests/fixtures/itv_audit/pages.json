@@ -1,0 +1,89 @@
+{
+ "recorded_on": "2026-12-15",
+ "pages": {
+  "https://api.github.com/repos/microsoft/TokenEconomizer": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"microsoft/TokenEconomizer\", \"html_url\": \"https://github.com/microsoft/TokenEconomizer\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-12-01T06:30:32Z\", \"open_issues_count\": 58, \"homepage\": \"\", \"owner\": {\"login\": \"microsoft\"}, \"license\": {\"spdx_id\": \"MIT\"}}"
+  },
+  "https://api.github.com/repos/microsoft/TokenEconomizer/releases/latest": {
+   "content_type": "application/json",
+   "text": "{\"tag_name\": \"v0.1.0\", \"published_at\": \"2026-10-26T17:03:30Z\", \"html_url\": \"https://github.com/microsoft/TokenEconomizer/releases/tag/v0.1.0\"}"
+  },
+  "https://api.github.com/repos/microsoft/TokenEconomizer/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 401, \"title\": \"feat: break a repository's Claude Code cost down by subagent, skill and prompt (te cost)\", \"html_url\": \"https://github.com/microsoft/TokenEconomizer/issues/401\"}, {\"number\": 400, \"title\": \"Count namespaced Codex goals calls in toolprune\", \"html_url\": \"https://github.com/microsoft/TokenEconomizer/issues/400\"}, {\"number\": 398, \"title\": \"pricing: a session that used more than one model is priced entirely as the model it used most\", \"html_url\": \"https://github.com/microsoft/TokenEconomizer/issues/398\"}]"
+  },
+  "https://raw.githubusercontent.com/microsoft/TokenEconomizer/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "# TokenEconomizer: Experience-Driven Black-Box Cost Control for Coding Agents\n  Our measurement on SWE-Bench tasks: <b>18.4–30.9% lower mean cost</b> across five agent–model\n    <img src=\"docs/assets/teaser.gif\" width=\"100%\" alt=\"An animation that opens on a title card: TokenEconomizer, experience-driven black-box cost control for coding agents, with its three mechanisms (micro-skills, tool pruning, failure-loop intervention), the agents it works with (Claude Code, Codex, GitHub Copilot CLI, Pi) and the UC Berkeley and Microsoft logos. Then a schematic of six sessions in one repository, each a bar of what it cost: the work itself plus three kinds of waste, namely re-learning the repo, tools never used, and getting stuck in loops. Each of the first three sessions teaches TokenEconomizer one thing, in order: 1 micro-skills remember how the repo works (run tests with python -m pytest), 2 tool pruning skips tools never used here (Read and Edit kept, Notebook and Browser left out), and 3 failure-loop intervention spots loops and steps in (the same error three times meets a nudge to try another way). In the session after each lesson that waste shrinks, so the bars step down below a dashed line marking the cost without TokenEconomizer. It ends on results measured on SWE-Bench tasks: 18.4–30.9% lower mean cost across five agent–model combinations, cheaper than default in 30 of 30 repository × combination cells, and Pass@1 up in 4 of 5; per combination, cost 23.6% lower and Pass@1 +1.3 for Claude Code with Sonnet 5, 30.9% and −1.0 with Opus 4.8, 24.7% and +0.9 for Codex with GPT-5.6 Terra, 26.1% and +1.6 with GPT-5.6 Sol, and 18.4% and +2.6 for Copilot CLI with Sonnet 5.\">\nTokenEconomizer makes coding agents cheaper to run in the repositories you work in often,\nTokenEconomizer is a plugin for **Claude Code**, **Codex**, the **GitHub Copilot CLI** and **Pi**,\nincluded in its reports. What it learns stays on your machine, in `~/.tokeneconomizer`.\nclaude plugin install tokeneconomizer@tokeneconomizer\n"
+  },
+  "https://api.github.com/repos/microsoft/SkillOpt": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"microsoft/SkillOpt\", \"html_url\": \"https://github.com/microsoft/SkillOpt\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-12-14T02:10:33Z\", \"open_issues_count\": 115, \"homepage\": \"https://aka.ms/skillopt\", \"owner\": {\"login\": \"microsoft\"}, \"license\": {\"spdx_id\": \"MIT\"}}"
+  },
+  "https://api.github.com/repos/microsoft/SkillOpt/releases/latest": {
+   "content_type": "application/json",
+   "text": "{\"tag_name\": \"v0.2.0\", \"published_at\": \"2026-07-02T14:11:43Z\", \"html_url\": \"https://github.com/microsoft/SkillOpt/releases/tag/v0.2.0\"}"
+  },
+  "https://api.github.com/repos/microsoft/SkillOpt/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 545, \"title\": \"Devin harvest drops or misplaces replies when a turn has more than one agent message\", \"html_url\": \"https://github.com/microsoft/SkillOpt/issues/545\"}, {\"number\": 539, \"title\": \"SpreadsheetBench scores a `*_pred.xlsx` left by an interrupted run instead of the new code's output\", \"html_url\": \"https://github.com/microsoft/SkillOpt/issues/539\"}, {\"number\": 537, \"title\": \"Support weighted selection across named evaluation metrics\", \"html_url\": \"https://github.com/microsoft/SkillOpt/issues/537\"}]"
+  },
+  "https://raw.githubusercontent.com/microsoft/SkillOpt/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "- **[2026-06-15]** 😴 **SkillOpt-Sleep (preview)** — a nightly offline self-evolution companion for local coding agents (Claude Code / Codex / Copilot): review past sessions, replay recurring tasks, and consolidate validated skills behind a held-out gate. See **[`docs/sleep/README.md`](docs/sleep/README.md)** for what it is, how to use it, and results.\nthe Codex agentic loop, and +19.1 inside Claude Code**. Optimized skill\n"
+  },
+  "https://api.github.com/repos/tamaratran/fast-jev-compaction": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"tamaratran/fast-jev-compaction\", \"html_url\": \"https://github.com/tamaratran/fast-jev-compaction\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-09-18T04:45:31Z\", \"open_issues_count\": 125, \"homepage\": \"\", \"owner\": {\"login\": \"tamaratran\"}, \"license\": {\"spdx_id\": \"MIT\"}}"
+  },
+  "https://api.github.com/repos/tamaratran/fast-jev-compaction/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 160, \"title\": \"any benchmarks\", \"html_url\": \"https://github.com/tamaratran/fast-jev-compaction/issues/160\"}, {\"number\": 154, \"title\": \"Measured: a fixed keepThreshold: 0.5 is unreliable because noul calibration drifts with the shape of the state\", \"html_url\": \"https://github.com/tamaratran/fast-jev-compaction/issues/154\"}, {\"number\": 153, \"title\": \"session.compact hook not available in SDK / headless sessions (incl. Claude Desktop Code tab) \\u2014 auto-compact silently skipped\", \"html_url\": \"https://github.com/tamaratran/fast-jev-compaction/issues/153\"}]"
+  },
+  "https://raw.githubusercontent.com/tamaratran/fast-jev-compaction/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "# fast-jev-compaction\nClaude Code plugin that replaces the compaction summary with Jev decisions:\nexport TYPESAFE_API_KEY=...\n`apiKey` defaults to `process.env.TYPESAFE_API_KEY`. Never commit the key or\n| `apiKey` | `TYPESAFE_API_KEY` | TypeSafe API key (`compactMessages`/`JevClient`) |\nFunction hooks are an early-access Claude Code feature (2.1.274+), so the\n{ \"env\": { \"CLAUDE_CODE_ENABLE_FUNCTION_HOOKS\": \"1\", \"TYPESAFE_API_KEY\": \"<your key>\" } }\n…); leave them at their defaults to use `TYPESAFE_API_KEY` from the environment.\nTYPESAFE_API_KEY=\"$(cat ~/.typesafe_key)\" npm run demo\n"
+  },
+  "https://api.github.com/repos/safishamsi/graphify": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"Graphify-Labs/graphify\", \"html_url\": \"https://github.com/Graphify-Labs/graphify\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-12-13T21:58:48Z\", \"open_issues_count\": 1975, \"homepage\": \"graphify.com\", \"owner\": {\"login\": \"Graphify-Labs\"}, \"license\": {\"spdx_id\": \"Apache-2.0\"}}"
+  },
+  "https://api.github.com/repos/safishamsi/graphify/releases/latest": {
+   "content_type": "application/json",
+   "text": "{\"tag_name\": \"v0.9.130\", \"published_at\": \"2026-12-13T21:51:01Z\", \"html_url\": \"https://github.com/Graphify-Labs/graphify/releases/tag/v0.9.130\"}"
+  },
+  "https://api.github.com/repos/safishamsi/graphify/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 6081, \"title\": \"[Bug]: PHP $this->prop->m() binds to the enclosing class method of the same name (false self-call)\", \"html_url\": \"https://github.com/Graphify-Labs/graphify/issues/6081\"}, {\"number\": 6080, \"title\": \"[Bug]: PHP calls inside an arrow function or a closure get no calls edge\", \"html_url\": \"https://github.com/Graphify-Labs/graphify/issues/6080\"}]"
+  },
+  "https://raw.githubusercontent.com/safishamsi/graphify/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "**One install, any assistant, any OS.** Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, and 20+ more, on macOS, Linux, and Windows: [pick your platform](#install).\n| Claude Code (Linux/Mac) | `graphify install` |\n- **Hook platforms** (Claude Code, Gemini CLI): a hook fires automatically before search-style tool calls (and, on Claude Code, before reading source files one by one via the Read/Glob tools, or via `cat`, `head`, `tail`, `sed -n` and similar readers in Bash) and nudges your assistant toward the graph path.\n"
+  },
+  "https://api.github.com/repos/Graphify-Labs/graphify": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"Graphify-Labs/graphify\", \"html_url\": \"https://github.com/Graphify-Labs/graphify\", \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-12-13T21:58:48Z\", \"open_issues_count\": 1975, \"homepage\": \"graphify.com\", \"owner\": {\"login\": \"Graphify-Labs\"}, \"license\": {\"spdx_id\": \"Apache-2.0\"}}"
+  },
+  "https://api.github.com/repos/Graphify-Labs/graphify/releases/latest": {
+   "content_type": "application/json",
+   "text": "{\"tag_name\": \"v0.9.130\", \"published_at\": \"2026-12-13T21:51:01Z\", \"html_url\": \"https://github.com/Graphify-Labs/graphify/releases/tag/v0.9.130\"}"
+  },
+  "https://api.github.com/repos/Graphify-Labs/graphify/issues?state=open&per_page=10": {
+   "content_type": "application/json",
+   "text": "[{\"number\": 6081, \"title\": \"[Bug]: PHP $this->prop->m() binds to the enclosing class method of the same name (false self-call)\", \"html_url\": \"https://github.com/Graphify-Labs/graphify/issues/6081\"}, {\"number\": 6080, \"title\": \"[Bug]: PHP calls inside an arrow function or a closure get no calls edge\", \"html_url\": \"https://github.com/Graphify-Labs/graphify/issues/6080\"}]"
+  },
+  "https://raw.githubusercontent.com/Graphify-Labs/graphify/HEAD/README.md": {
+   "content_type": "text/plain",
+   "text": "**One install, any assistant, any OS.** Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, and 20+ more, on macOS, Linux, and Windows: [pick your platform](#install).\n| Claude Code (Linux/Mac) | `graphify install` |\n- **Hook platforms** (Claude Code, Gemini CLI): a hook fires automatically before search-style tool calls (and, on Claude Code, before reading source files one by one via the Read/Glob tools, or via `cat`, `head`, `tail`, `sed -n` and similar readers in Bash) and nudges your assistant toward the graph path.\n"
+  },
+  "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices.md": {
+   "content_type": "text/markdown",
+   "text": "### Set appropriate degrees of freedom\n## Skill structure\n`SKILL.md` serves as an overview that points Claude to detailed materials as needed, like a table of contents in an onboarding guide. For an explanation of how progressive disclosure works, see [How Skills work](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview#how-skills-work) in the overview.\n* Keep the `SKILL.md` body under 500 lines for optimal performance.\n**Keep references one level deep from `SKILL.md`**. All reference files should link directly from `SKILL.md` to ensure Claude reads complete files when needed.\n### Structure longer reference files with a table of contents\nFor reference files longer than 100 lines, include a table of contents at the top. This ensures Claude can see the full scope of available information even when previewing with partial reads.\nKeep the `SKILL.md` body under 500 lines for optimal performance. If your content exceeds this, split it into separate files using the progressive disclosure patterns described earlier. For architectural details, see [How Skills work](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview#how-skills-work).\n* [ ] `SKILL.md` body is under 500 lines\n* [ ] File references are one level deep\n"
+  },
+  "https://api.github.com/repos/TOOTW/graphify": {
+   "content_type": "application/json",
+   "text": "{\"full_name\": \"TOOTW/graphify\", \"html_url\": \"https://github.com/TOOTW/graphify\", \"fork\": true, \"archived\": false, \"owner\": {\"login\": \"TOOTW\"}}"
+  }
+ }
+}

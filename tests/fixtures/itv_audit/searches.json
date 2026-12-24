@@ -1,0 +1,52 @@
+{
+ "TokenEconomizer github": [
+  {
+   "url": "https://github.com/microsoft/TokenEconomizer",
+   "title": "microsoft/TokenEconomizer",
+   "snippet": ""
+  },
+  {
+   "url": "https://betterstack.com/community/guides/ai/tokeneconomizer-coding-agent-costs.md",
+   "title": "TokenEconomizer: Reducing Repeated Work in Coding Agents",
+   "snippet": ""
+  }
+ ],
+ "SkillOpt github": [
+  {
+   "url": "https://github.com/microsoft/SkillOpt",
+   "title": "microsoft/SkillOpt",
+   "snippet": ""
+  }
+ ],
+ "Fast Jev Compaction github": [
+  {
+   "url": "https://github.com/tamaratran/fast-jev-compaction",
+   "title": "tamaratran/fast-jev-compaction",
+   "snippet": ""
+  }
+ ],
+ "Graphify github": [
+  {
+   "url": "https://github.com/safishamsi/graphify",
+   "title": "safishamsi/graphify",
+   "snippet": ""
+  },
+  {
+   "url": "https://github.com/TOOTW/graphify",
+   "title": "TOOTW/graphify",
+   "snippet": ""
+  }
+ ],
+ "skill-authoring rules official documentation": [
+  {
+   "url": "https://example.com/claude-skill-rules",
+   "title": "A blog about skill rules",
+   "snippet": ""
+  },
+  {
+   "url": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices.md",
+   "title": "Skill authoring best practices",
+   "snippet": ""
+  }
+ ]
+}

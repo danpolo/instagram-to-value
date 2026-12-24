@@ -1,0 +1,405 @@
+{
+ "1": {
+  "pointers": [
+   {
+    "name": "PennyTrim",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Microsoft",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Sidekick",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "lowers what coding agents spend on tokens by storing commands that worked as small reusable skills for later runs",
+    "stance": "supports",
+    "about": [
+     "PennyTrim"
+    ],
+    "metric": "",
+    "conditions": ""
+   }
+  ]
+ },
+ "2": {
+  "pointers": [
+   {
+    "name": "Claude",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Megahand",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Shelf7",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Claude AI skills",
+    "type": "tool",
+    "resolved": false
+   }
+  ],
+  "claims": []
+ },
+ "3": {
+  "pointers": [
+   {
+    "name": "PennyTrim",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "qzk",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "vxduct",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Velmor",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Claude Code",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "shrink Claude Code spend by as much as 33%",
+    "stance": "supports",
+    "about": [
+     "PennyTrim"
+    ],
+    "metric": "33%",
+    "conditions": ""
+   },
+   {
+    "text": "reduces spend by up to 27%",
+    "stance": "supports",
+    "about": [
+     "PennyTrim"
+    ],
+    "metric": "27%",
+    "conditions": ""
+   }
+  ]
+ },
+ "5": {
+  "pointers": [
+   {
+    "name": "DrillLoop",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "lets Claude rehearse recurring chores after hours, propose better CLAUDE.md rules, and keep only changes that measure higher",
+    "stance": "supports",
+    "about": [
+     "DrillLoop"
+    ],
+    "metric": "",
+    "conditions": ""
+   }
+  ]
+ },
+ "6": {
+  "pointers": [
+   {
+    "name": "note-linking rules",
+    "type": "prompt_rule",
+    "resolved": true
+   }
+  ],
+  "claims": []
+ },
+ "14": {
+  "pointers": [
+   {
+    "name": "Quick Zorb Squeeze",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "quick-zorb-squeeze",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "stretch the ~180K token budget",
+    "stance": "supports",
+    "about": [
+     "Quick Zorb Squeeze"
+    ],
+    "metric": "~180K",
+    "conditions": ""
+   }
+  ]
+ },
+ "18": {
+  "pointers": [
+   {
+    "name": "Corralo",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Vexly.dev",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Slatepad",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": []
+ },
+ "21": {
+  "pointers": [
+   {
+    "name": "Claude-Satchel",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Chore Warden",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Polyrelay",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Slackspace",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Claude Code Kickstart",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": []
+ },
+ "22": {
+  "pointers": [
+   {
+    "name": "Orrery",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": []
+ },
+ "28": {
+  "pointers": [
+   {
+    "name": "Knotwork",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Slatepad",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "recommends Slatepad together with a public project named Knotwork to turn a folder of files into a graph",
+    "stance": "supports",
+    "about": [
+     "Slatepad",
+     "Knotwork"
+    ],
+    "metric": "",
+    "conditions": ""
+   },
+   {
+    "text": "a graph is the hardest memory design there is, needs rigorous formal schemas",
+    "stance": "counters",
+    "about": [
+     "Knotwork",
+     "Slatepad"
+    ],
+    "metric": "",
+    "conditions": ""
+   }
+  ]
+ },
+ "29": {
+  "pointers": [
+   {
+    "name": "Knotwork",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "with the promise that a $15 plan now stretches like a $90 one",
+    "stance": "supports",
+    "about": [
+     "Knotwork"
+    ],
+    "metric": "",
+    "conditions": ""
+   }
+  ]
+ },
+ "47": {
+  "pointers": [
+   {
+    "name": "Knotwork",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "UI/UX TURBO KIT",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "CLAUDE LINTWAVE",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "CLIPFORGE",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "OFFICE SUITE TERMINAL",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "KNOTWORK, a searchable graph over files and notes using 64.5x fewer tokens",
+    "stance": "supports",
+    "about": [
+     "Knotwork"
+    ],
+    "metric": "64.5x fewer tokens",
+    "conditions": ""
+   }
+  ]
+ },
+ "48": {
+  "pointers": [
+   {
+    "name": "Knotwork",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Slatepad",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "roughly ~65% lower token use through Knotwork and Slatepad",
+    "stance": "supports",
+    "about": [
+     "Knotwork"
+    ],
+    "metric": "~65%",
+    "conditions": ""
+   },
+   {
+    "text": "removes 98% of every token",
+    "stance": "supports",
+    "about": [
+     "Knotwork"
+    ],
+    "metric": "98%",
+    "conditions": ""
+   }
+  ]
+ },
+ "54": {
+  "pointers": [
+   {
+    "name": "Knotwork",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Slatepad",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "pairing Claude Code with Slatepad and a project called Knotwork makes token spend drop 64.5x",
+    "stance": "supports",
+    "about": [
+     "Knotwork"
+    ],
+    "metric": "64.5x",
+    "conditions": ""
+   },
+   {
+    "text": "a project called Knotwork makes token spend drop 64.5x",
+    "stance": "supports",
+    "about": [
+     "Knotwork"
+    ],
+    "metric": "64.5x",
+    "conditions": ""
+   }
+  ]
+ },
+ "55": {
+  "pointers": [
+   {
+    "name": "Knotwork",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": [
+   {
+    "text": "boasts huge token savings",
+    "stance": "supports",
+    "about": [
+     "Knotwork"
+    ],
+    "metric": "",
+    "conditions": ""
+   }
+  ]
+ }
+}

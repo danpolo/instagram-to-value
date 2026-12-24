@@ -77,3 +77,9 @@ benchmarks/*/runs/
 # --- maestro (DESIGN.md §10 scaffolding) -------------------------------
 .orchestrator/
 .venv/
+
+# --- synced agent auto-memory ------------------------------------------
+.agents/memory/
+
+# --- local copy of a scraped catalog of another creator's posts; not published ---
+/artifacts/

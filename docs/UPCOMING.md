@@ -2,13 +2,12 @@
 
 **Auto-generated from `docs/ROADMAP.md` + `.orchestrator/state.json` by `scripts/gen_upcoming.py` — do not hand-edit.** This is the human-facing companion to the machine `docs/ROADMAP.md` and the `docs/dependency_map.md` graph: it explains *what* each pending task does, *why* it should help, and *what (if anything) you need to do*. Jargon is explained inline and in the [Glossary](#glossary) at the bottom.
 
-_15 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
+_14 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
 
 ## At a glance
 
 | Task | What | Status | Effort | Your move |
 |---|---|---|---|---|
-| **ITV-GATE0** | Smoke-test Meta.ai scheduled output | ⏸️ Held | 30 min of Dan's time over about 5 hours | — |
 | **ITV-IMPL-1** | Build the registry and shared record types | ⏸️ Held | 120 min | — |
 | **ITV-IMPL-2** | Add capped zero-spend search and text routes | ⏸️ Held | 110 min | — |
 | **ITV-IMPL-3** | Check the single global workflow profile | ⏸️ Held | 100 min | — |
@@ -23,18 +22,6 @@ _15 pending task(s). Completed work lives in `docs/PROJECT.md`, not here._
 | **ITV-IMPL-12** | Parse real Meta.ai report text | ⏸️ Held | 100 min | — |
 | **ITV-IMPL-13** | Wire the pilot and pass the offline release gate | ⏸️ Held | 120 min | — |
 | **ITV-IMPL-14** | Watch creators and send digests | ⏸️ Held | 115 min | — |
-
-## ITV-GATE0 — Smoke-test Meta.ai scheduled output
-
-**Status:** ⏸️ Held — Pinned out (`hold: true`) — Maestro will not launch it until the hold is cleared.
-
-**Effort:** 30 min of Dan's time over about 5 hours  
-**Depends on:** none — ready as soon as Maestro reaches it  
-**How it runs:** you perform it (Maestro preps everything, then hands you one action)
-
-**What & why.** Run the real Meta.ai scheduled tasks and see what lands in Drive before any code assumes its shape.
-
-_auto (run `--refresh-explanations` for a fuller explanation)._
 
 ## ITV-IMPL-1 — Build the registry and shared record types
 
@@ -173,7 +160,7 @@ _auto (run `--refresh-explanations` for a fuller explanation)._
 **Status:** ⏸️ Held — Pinned out (`hold: true`) — Maestro will not launch it until the hold is cleared.
 
 **Effort:** 100 min  
-**Depends on:** ITV-GATE0 ⏳ (still pending), ITV-IMPL-1 ⏳ (still pending)  
+**Depends on:** ITV-IMPL-1 ⏳ (still pending)  
 **How it runs:** Maestro runs it end-to-end autonomously
 
 **What & why.** Export new and changed reports without ever writing to Drive, and keep failures visible.
@@ -185,7 +172,7 @@ _auto (run `--refresh-explanations` for a fuller explanation)._
 **Status:** ⏸️ Held — Pinned out (`hold: true`) — Maestro will not launch it until the hold is cleared.
 
 **Effort:** 100 min  
-**Depends on:** ITV-GATE0 ⏳ (still pending), ITV-IMPL-1 ⏳ (still pending)  
+**Depends on:** ITV-IMPL-1 ⏳ (still pending)  
 **How it runs:** Maestro runs it end-to-end autonomously
 
 **What & why.** Split the real exported text into posts, keeping incomplete entries and naming what could not be read.

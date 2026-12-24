@@ -30,11 +30,11 @@ A skeptical check of public claims against primary sources, Dan's existing workf
 
 ### Passive trial
 
-An approved, reversible change observed during ordinary work for an explicit count N of comparable real sessions, never a calendar or time window. ITV records available baseline and observed evidence, then sends a Keep/Revert check-in. Verified Keep records Adopted. Revert restores the approved baseline and records the verified outcome.
+An approved, reversible change observed during ordinary work for an explicit count N of comparable real sessions, never a calendar or time window. ITV records available baseline and observed evidence, then sends a Keep/Revert check-in. Dan may also check the count and Keep or Revert early by hand. Verified Keep records Adopted. Revert restores the approved baseline and records the verified outcome.
 
 ### Gate 0
 
-The live Meta.ai scheduled smoke test (OP-4a) that fixes the Drive folder layout, Doc behavior and parser rules before the poller and parser are written.
+Cancelled 2026-12-22 (Muse replaced Meta.ai). It was the live Meta.ai scheduled smoke test (OP-4a) meant to fix the Drive folder layout, Doc behavior and parser rules before the poller and parser are written.
 
 ### Listicle cap
 

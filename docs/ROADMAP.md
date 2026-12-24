@@ -2,42 +2,9 @@
 
 [PLAN revision 7](PLAN.md), [GOALS revision 6](GOALS.md) and [ADR 0006](adr/0006-pointer-first-workflow-registry.md) govern these work items. Dan approved revision 7 for implementation (2026-12-15).
 
-The lanes run as orchestrator lanes (Claude Code Sonnet implements, agy reviews), one brief per task. Every task stays `hold: true` so that Maestro does not also dispatch it. Lanes 1-10 do not need Gate 0 and can start now in dependency order. Lanes 11-14 wait for Gate 0. Active work budgets exclude approval and natural-work observation.
+The lanes run as orchestrator lanes (Claude Code Sonnet implements, agy reviews), one brief per task. Every task stays `hold: true` so that Maestro does not also dispatch it. Gate 0 (OP-4a, the Meta.ai smoke test) was cancelled on 2026-12-22: Muse replaced Meta.ai ([DECISIONS](DECISIONS.md)). Lanes 11-14 no longer wait for it; lanes 11-12 take their format contract from the Muse cutover plan (`server-muse-bridge` `docs/ITV-MUSE-CUTOVER.md` §§1–3). Their orchestrator briefs, and those of lanes 13, 15 and 16, are written for that contract (`briefs/ITV-IMPL-<n>.md`). Active work budgets exclude approval and natural-work observation.
 
-Release gates: (1) ITV-GATE0 / OP-4a; (2) ITV-IMPL-13 offline slice, reviewed and merged to a pinned `main`; (3) OP-4b and OP-3; (4) OP-2 first value; (5) watch smoke, then ITV-IMPL-14's routine entry point.
-
-### ITV-GATE0 — Smoke-test Meta.ai scheduled output (OP-4a)
-
-```yaml
-id: ITV-GATE0
-title: Smoke-test Meta.ai scheduled output
-mode: needs-dan
-dispatch: manual
-hold: true
-deps: []
-task_class: research
-risk: low
-est_time: 30 min of Dan's time over about 5 hours
-short_desc: >-
-  Run the real Meta.ai scheduled tasks and see what lands in Drive before any code assumes its shape.
-contribution: direct
-serves:
-- G2
-- G6
-criteria:
-- OP-4
-evidence: >-
-  Exported text of at least two scheduled Saved runs (with overlap, an empty run, a visible gap and a
-  separate creator backfill request), the control-file read result, and a written folder, Doc and
-  parser contract.
-notes: >-
-  Release gate 1. Blocks only the Drive poller (ITV-IMPL-11) and parser (ITV-IMPL-12) and what follows
-  them. Dan's steps are in the orchestration inbox file ITV-GATE0-steps.md.
-verifications:
-- id: ITV-gate0
-  kind: dan
-  check: Dan has run the Gate 0 steps and the exports are saved as evidence.
-```
+Release gates: (1) cancelled (was OP-4a); (2) ITV-IMPL-13 offline slice, reviewed and merged to a pinned `main`; (3) OP-4b and OP-3; (4) OP-2 first value; (5) watch smoke, then ITV-IMPL-14's routine entry point.
 
 ### ITV-IMPL-1 — Build the registry and shared record types
 
@@ -152,7 +119,7 @@ deps:
 scope:
 - itv/pointers.py
 - tests/test_pointers.py
-- tests/fixtures/itv_saved_audit/**
+- tests/fixtures/itv_saved_audit_synthetic/**
 task_class: feature
 risk: low
 est_time: 120 min
@@ -377,27 +344,27 @@ criteria:
 evidence: >-
   Offline boundary tests pass for both harnesses; the live canary result for each is reported separately, never assumed.
 notes: >-
-  Starts now (once lane 7 is merged). Full brief: orchestration draft ITV-IMPL-10.md. PLAN § Prepare a reviewable change and release gate 2.
+  Live canaries approved 2026-12-22 (canary A). First run that day launched nothing (quota reserve); both harnesses remain unqualified. Full brief: orchestration draft ITV-IMPL-10.md. PLAN § Prepare a reviewable change and release gate 2.
 verifications:
 - id: ITV-10-focused
   kind: auto
   cmd: /home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests/test_planner.py tests/test_quota.py
 ```
 
-### ITV-IMPL-11 — Poll Meta.ai reports from Drive, read-only
+### ITV-IMPL-11 — Poll Muse Docs from Drive, read-only
 
 ```yaml
 id: ITV-IMPL-11
-title: Poll Meta.ai reports from Drive, read-only
+title: Poll Muse Docs from Drive, read-only
 mode: autonomous
 hold: true
 deps:
-- ITV-GATE0
 - ITV-IMPL-1
 scope:
 - itv/drive_intake.py
 - tests/test_drive_intake.py
 - tests/fixtures/drive_intake/**
+- config/drive.example.json
 task_class: feature
 risk: low
 est_time: 100 min
@@ -413,30 +380,34 @@ criteria:
 evidence: >-
   All intake tests pass with zero Drive-write commands.
 notes: >-
-  After Gate 0. Full brief: orchestration draft ITV-IMPL-11.md. PLAN § Drive intake steps 1-3, with the folder layout and mutable-vs-new-Doc rule frozen by Gate 0.
+  Muse contract (cutover plan §§1-3). Full brief: orchestration briefs/ITV-IMPL-11.md. PLAN § Drive intake steps 1-3; folder ids are config values, Muse writes a new Doc per run. Live polling needs the drive B service account.
 verifications:
 - id: ITV-11-focused
   kind: auto
   cmd: /home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests/test_drive_intake.py
 ```
 
-### ITV-IMPL-12 — Parse real Meta.ai report text
+### ITV-IMPL-12 — Parse Muse report text
 
 ```yaml
 id: ITV-IMPL-12
-title: Parse real Meta.ai report text
+title: Parse Muse report text
 mode: autonomous
 hold: true
 deps:
-- ITV-GATE0
 - ITV-IMPL-1
 scope:
 - itv/drive_parser.py
 - tests/test_drive_parser.py
 - tests/fixtures/drive_parser/**
+- itv/records.py
+- itv/pointers.py
+- itv/audit.py
+- tests/test_pointers.py
+- tests/test_audit.py
 task_class: feature
 risk: low
-est_time: 100 min
+est_time: 110 min
 short_desc: >-
   Split the real exported text into posts, keeping incomplete entries and naming what could not be read.
 contribution: direct
@@ -447,13 +418,13 @@ criteria:
 - AC-19
 - AC-20
 evidence: >-
-  Every Gate 0 export parses to the expected entries; only unparseable blocks are quarantined, each with a visible gap.
+  Every Muse export parses to the expected entries; only unparseable blocks are quarantined, each with a visible gap.
 notes: >-
-  After Gate 0. Full brief: orchestration draft ITV-IMPL-12.md. PLAN § Drive intake steps 4-5 and the Gate 0 parser contract.
+  Muse contract (cutover plan §§2-3: BOM, CRLF, extra lines, blank Summary). Full brief: orchestration briefs/ITV-IMPL-12.md. PLAN § Drive intake steps 4-5.
 verifications:
 - id: ITV-12-focused
   kind: auto
-  cmd: /home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests/test_drive_parser.py
+  cmd: /home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests/test_drive_parser.py tests/test_pointers.py tests/test_audit.py
 ```
 
 ### ITV-IMPL-13 — Wire the pilot and pass the offline release gate
@@ -469,10 +440,13 @@ deps:
 - ITV-IMPL-10
 - ITV-IMPL-11
 - ITV-IMPL-12
+- ITV-IMPL-15
+- ITV-IMPL-16
 scope:
 - scripts/itv_pilot.py
 - docs/itv-pilot.md
 - tests/test_itv_pilot.py
+- itv/planner.py
 task_class: feature
 risk: high
 est_time: 120 min
@@ -493,7 +467,7 @@ criteria:
 evidence: >-
   Full offline gate green (15/15, zero duplicate jobs or effects), both planner boundary results linked, and an operator evidence form. Live sign-off is Dan's and separate.
 notes: >-
-  After Gate 0. Full brief: orchestration draft ITV-IMPL-13.md. PLAN § Runtime entry points, lean qualification, and release (gates 2-4).
+  After lanes 11, 12, 15 and 16. Full brief: orchestration briefs/ITV-IMPL-13.md. PLAN § Runtime entry points, lean qualification, and release (gates 2-4).
 verifications:
 - id: ITV-13-focused
   kind: auto
@@ -533,9 +507,136 @@ criteria:
 evidence: >-
   Overlap, capacity, quota, retention and digest tests pass with the routine entry point still disabled.
 notes: >-
-  After Gate 0 (also held until OP-2 to enable). Full brief: orchestration draft ITV-IMPL-14.md. PLAN § Drive intake step 2 and release gate 5.
+  After lane 13 (also held until OP-2 to enable). Full brief: orchestration draft ITV-IMPL-14.md. PLAN § Drive intake step 2 and release gate 5.
 verifications:
 - id: ITV-14-focused
   kind: auto
   cmd: /home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests/test_itv_watch.py
+```
+
+### ITV-IMPL-15 — Ingest Docs, dedupe posts and find first-seen creators
+
+```yaml
+id: ITV-IMPL-15
+title: Ingest Docs, dedupe posts and find first-seen creators
+mode: autonomous
+hold: true
+deps:
+- ITV-IMPL-6
+- ITV-IMPL-11
+- ITV-IMPL-12
+scope:
+- itv/intake.py
+- tests/test_intake.py
+- itv/telegram_workflow.py
+- tests/test_itv_telegram_workflow.py
+task_class: feature
+risk: high
+est_time: 110 min
+short_desc: >-
+  Turn each fetched report into stored posts exactly once, and note creators seen for the first time.
+contribution: direct
+serves:
+- G2
+- G5
+- G6
+criteria:
+- AC-2
+- AC-9
+- AC-19
+evidence: >-
+  Intake and Telegram workflow tests pass; ingesting the same exports twice gives the same row counts.
+notes: >-
+  After lanes 11-12. Full brief: orchestration briefs/ITV-IMPL-15.md. PLAN § Drive intake.
+verifications:
+- id: ITV-15-focused
+  kind: auto
+  cmd: /home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests/test_intake.py tests/test_itv_telegram_workflow.py
+```
+
+### ITV-IMPL-16 — Turn a shortlist audit into an approval card
+
+```yaml
+id: ITV-IMPL-16
+title: Turn a shortlist audit into an approval card
+mode: autonomous
+hold: true
+deps:
+- ITV-IMPL-5
+- ITV-IMPL-7
+- ITV-IMPL-9
+scope:
+- itv/proposal.py
+- tests/test_proposal.py
+- tests/fixtures/itv_proposal/**
+task_class: feature
+risk: high
+est_time: 110 min
+short_desc: >-
+  When a tool passes the audit, build the exact change and put it in front of Dan for approval.
+contribution: direct
+serves:
+- G4
+criteria:
+- AC-5
+evidence: >-
+  A fake-fetch run ends with exactly one pending approval and its queued card; a second run adds none.
+notes: >-
+  Full brief: orchestration briefs/ITV-IMPL-16.md. PLAN § release gate 2.
+verifications:
+- id: ITV-16-focused
+  kind: auto
+  cmd: /home/dan/projects/instagram-to-value/.venv/bin/python -m pytest -q tests/test_proposal.py
+```
+
+### ITV-IMPL-17 — Collect local session metadata for passive trials
+
+```yaml
+id: ITV-IMPL-17
+title: Collect local session metadata for passive trials
+mode: autonomous
+hold: true
+deps:
+- ITV-IMPL-9
+scope: []
+task_class: feature
+risk: high
+short_desc: >-
+  Record which real sessions happened, so a trial can count them.
+contribution: direct
+serves:
+- G4
+criteria:
+- AC-4
+- AC-7
+evidence: >-
+  To be defined when planned.
+notes: >-
+  not planned yet. No lane or brief. Needed for first value, not for release gate 2.
+```
+
+### ITV-IMPL-18 — Act on Dan's revise notes and call the planner
+
+```yaml
+id: ITV-IMPL-18
+title: Act on Dan's revise notes and call the planner
+mode: autonomous
+hold: true
+deps:
+- ITV-IMPL-7
+- ITV-IMPL-10
+scope: []
+task_class: feature
+risk: high
+short_desc: >-
+  Take the plan_revision intents made from Dan's revise notes and call Planner.launch.
+contribution: direct
+serves:
+- G4
+criteria:
+- AC-5
+evidence: >-
+  To be defined when planned.
+notes: >-
+  not planned yet. No lane or brief.
 ```

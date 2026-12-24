@@ -394,7 +394,7 @@ Test bindings name the cases the held implementation briefs will add. The operat
 - Scenarios: S-1, S-4
 - Given: Selected dispositions and digests with several proposals.
 - When: ITV sends replies, digests and versioned approvals.
-- Then: Each proposal carries independent authorization and each selected post has an individual initial reply.
+- Then: Each proposal carries independent authorization and each selected post has an individual initial reply. One exception (Dan 2026-12-22): when the optional `backlog_until` time is set, a post first selected from a report at or before it is stored and deduplicated but gets no reply or pick list of its own; a link Dan submits by hand is always answered.
 - Oracle: Zero duplicate logical deliveries on replay. Each approval binds one plan and scope.
 - Layer: e2e
 - Evidence: test

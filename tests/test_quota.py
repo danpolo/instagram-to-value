@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from itv.quota import MANUAL, WATCH, Job, ReserveConfig, schedule, telemetry_state
+from itv.quota import (APPROVED, MANUAL, WATCH, Job, ReserveConfig, pick_background, schedule,
+                       telemetry_state)
 from quota_router import pick_quota
 
 _FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "usage_states.json").read_text())
@@ -128,3 +129,41 @@ def test_quota_router_unchanged_sign_contract():
     usage["codex"]["weekly"]["pace_delta"] = 50.0
     assert pick_quota(usage, NOW) == "codex"
     assert schedule([Job("m", MANUAL)], usage, NOW).run[0].quota == "codex"
+
+
+def test_approved_plans_rank_with_manual_work_ahead_of_watches():
+    jobs = [Job("w", WATCH), Job("a", APPROVED), Job("m", MANUAL)]
+    assert [d.job.id for d in schedule(jobs, STATES["headroom"], NOW).run] == ["a", "m", "w"]
+    plan = schedule(jobs, STATES["behind_pace"], NOW)
+    assert [d.job.id for d in plan.run] == ["a", "m"]
+
+
+def _agy(state, pace, used=30):
+    usage = json.loads(json.dumps(STATES[state]))
+    usage["antigravity"]["model_pools"]["gemini"] = {
+        "weekly": {"pct": used, "pace_delta": pace}, "five_hour": {"pct": 5}}
+    return usage
+
+
+def test_background_pick_stays_inside_the_allowed_quotas():
+    usage = _agy("headroom", 3.0)
+    usage["codex"]["weekly"]["pace_delta"] = 99.0
+    assert pick_quota(usage, NOW) == "codex"
+    assert pick_background(usage, NOW, {"claude", "agy-gemini"}) == ("claude", "ok")
+    assert pick_background(usage, NOW, {"agy-gemini"}) == ("agy-gemini", "ok")
+    assert pick_background(usage, NOW, set()) == (None, "no_quota")
+
+
+def test_background_pick_takes_an_eligible_quota_over_a_reserved_one():
+    usage = _agy("low_weekly_headroom", 1.0)        # claude leads on pace but is in reserve
+    assert pick_background(usage, NOW, {"claude", "agy-gemini"}) == ("agy-gemini", "ok")
+    assert pick_background(usage, NOW, {"claude"}) == (None, "protected_reserve")
+
+
+@pytest.mark.parametrize("name,reason", [
+    ("stale_old_fetch", "telemetry_stale"), ("behind_pace", "behind_pace"),
+    ("all_pace_unknown", "no_quota"), ("claude_week_used_up", "no_quota"),
+])
+def test_background_pick_gives_the_reason(name, reason):
+    assert pick_background(STATES[name], NOW, {"claude"}) == (None, reason)
+    assert pick_background(None, NOW, {"claude"}) == (None, "telemetry_unavailable")

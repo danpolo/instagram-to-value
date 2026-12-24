@@ -23,7 +23,6 @@ flowchart TD
         Lactive["active<br/>in-flight now (from state.json)"]:::active
     end
 
-    ITV-GATE0["ITV-GATE0 — Smoke-test Meta.ai scheduled output<br/>30 min of Dan's time over about 5 hours<br/>needs-dan · ?"]:::held
     ITV-IMPL-1["ITV-IMPL-1 — Build the registry and shared record types<br/>120 min<br/>autonomous · ?"]:::held
     ITV-IMPL-2["ITV-IMPL-2 — Add capped zero-spend search and text routes<br/>110 min<br/>autonomous · ?"]:::held
     ITV-IMPL-3["ITV-IMPL-3 — Check the single global workflow profile<br/>100 min<br/>autonomous · ?"]:::held
@@ -49,9 +48,7 @@ flowchart TD
     ITV-IMPL-7 --> ITV-IMPL-8
     ITV-IMPL-8 --> ITV-IMPL-9
     ITV-IMPL-7 --> ITV-IMPL-10
-    ITV-GATE0 --> ITV-IMPL-11
     ITV-IMPL-1 --> ITV-IMPL-11
-    ITV-GATE0 --> ITV-IMPL-12
     ITV-IMPL-1 --> ITV-IMPL-12
     ITV-IMPL-5 --> ITV-IMPL-13
     ITV-IMPL-9 --> ITV-IMPL-13

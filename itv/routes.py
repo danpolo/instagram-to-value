@@ -4,6 +4,7 @@ listicle cap, and routing"; AC-11).
     routes = Routes(ledger=Ledger(path))
     routes.search(query)            -> {"route", "results": [{"url", "title", "snippet"}]}
     routes.fetch(url)               -> {"route", "url", "content_type", "text"}
+    routes.fetch(url, exact=True)   -> the same, direct route only
     routes.complete(prompt, schema) -> dict matching `schema`
 
 The route list is fixed: SearXNG then Tavily free; direct fetch then keyless Jina Reader;
@@ -89,7 +90,17 @@ class UnsafeURL(Exception):
     """The URL, or a redirect from it, is not a public web address. No route gets it."""
 
 
+# Reasons that come from the request itself: another post can still get through.
+_POST_REASONS = frozenset({"schema_mismatch", "prompt_too_large"})
+
+
 class RouteDeferred(Exception):
+    @property
+    def post_caused(self):
+        """True when any route refused this request for what it is. A model that answered in the
+        wrong shape is up, whatever the other route says."""
+        return not _POST_REASONS.isdisjoint(self.reasons.values())
+
     def __init__(self, reasons):
         self.reasons = dict(reasons)
         super().__init__(", ".join(f"{k}: {v}" for k, v in self.reasons.items()))
@@ -414,14 +425,19 @@ class Routes:
 
     # fetch
 
-    def fetch(self, url):
-        """Text of a public page. UnsafeURL is final: such a URL is never forwarded."""
+    def fetch(self, url, *, exact=False):
+        """Text of a public page. UnsafeURL is final: such a URL is never forwarded.
+
+        `exact` never falls back to Jina, whose copy is re-rendered and is a 200 even when the
+        page itself failed."""
         try:
             target = public_target(url, self.resolve)
         except _Failed as e:
             raise RouteDeferred({"direct": str(e)}) from None
-        return self._first([("direct", lambda: self._direct(*target)),
-                            ("jina", lambda: self._jina(target[0]))])
+        chain = [("direct", lambda: self._direct(*target))]
+        if not exact:
+            chain.append(("jina", lambda: self._jina(target[0])))
+        return self._first(chain)
 
     def _page(self, route, url, response):
         if response.status != 200:

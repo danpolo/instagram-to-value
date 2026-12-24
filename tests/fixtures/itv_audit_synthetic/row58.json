@@ -1,0 +1,123 @@
+{
+ "entry": {
+  "ordinal": 58,
+  "tab": "Tab 1",
+  "title": "A shelf of 17 invented agent add-ons",
+  "url": "https://www.instagram.com/p/SynAudit58/",
+  "creator": "@synthetic_carousel",
+  "media_type": "Carousel",
+  "category": "Agent Skill or Prompting",
+  "scope": "Global AI workflow",
+  "summary": "Invented carousel listing 17 add-ons for coding agents: pane juggler, lint lantern, diff weaver, prompt pantry, token abacus, schema sherpa, log whittler, patch ferry, branch gardener, test kettle, doc origami, cache pebble, skill creator, Remotion, queue beacon, cron compass and index loom.",
+  "details": "Made-up slide deck for tests. Each invented slide names one add-on with a one-line pitch and a placeholder link."
+ },
+ "completion": {
+  "pointers": [
+   {
+    "name": "pane juggler",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "lint lantern",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "diff weaver",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "prompt pantry",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "token abacus",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "schema sherpa",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "log whittler",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "patch ferry",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "branch gardener",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "test kettle",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "doc origami",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "cache pebble",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "skill creator",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "Remotion",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "queue beacon",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "cron compass",
+    "type": "tool",
+    "resolved": true
+   },
+   {
+    "name": "index loom",
+    "type": "tool",
+    "resolved": true
+   }
+  ],
+  "claims": []
+ },
+ "named": [
+  "pane juggler",
+  "lint lantern",
+  "diff weaver",
+  "prompt pantry",
+  "token abacus",
+  "schema sherpa",
+  "log whittler",
+  "patch ferry",
+  "branch gardener",
+  "test kettle",
+  "doc origami",
+  "cache pebble",
+  "skill creator",
+  "Remotion",
+  "queue beacon",
+  "cron compass",
+  "index loom"
+ ]
+}

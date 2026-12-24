@@ -1,0 +1,1 @@
+{"name": "acme-market", "plugins": [{"name": "tidy-notes", "source": "./plugin", "description": "Synthetic fixture plugin."}]}

@@ -10,6 +10,8 @@ Dan's live Saved audit (90 AI/tech posts in 271 saves) showed that ~90% of recen
 
 ## Gate 0: Meta.ai scheduled smoke test (OP-4a)
 
+> **Cancelled 2026-12-22:** Muse replaced Meta.ai. See [DECISIONS](DECISIONS.md). The text below is kept as history.
+
 Run this live account check **before** implementing the Drive poller and parser so ingestion is coded against real scheduled output rather than assumptions:
 
 1. **Saved schedule test:** Run at least two scheduled executions of the Meta.ai Saved task (including overlapping/new saves, an empty/no-new-saves run, one visible gap, and a separate first-seen creator backfill request). Verify whether Meta.ai can write into target subfolders (`ITV/inbox/saved/`, `ITV/inbox/backfill/`), whether it creates a new Google Doc per run or overwrites/appends a single Doc, and what exact plain-text structure `rclone` exports (`--drive-export-formats txt`).
@@ -89,7 +91,7 @@ Use deterministic scripts for Drive polling, parsing, registry lookups, public p
 * **Apply once & run a passive trial on natural work.** Capture before-state and reversible backup first, then apply via deterministic steps or the owning environment agent (selected per run via Telegram for complex applies). Do **not** invent synthetic tasks or disposable sandboxes for ordinary vetted global rules, skills, or plugins—reserve strict disposable isolation only for untrusted code execution or risky system changes.
   * **Trial window (strictly session-based):** Never use calendar-day or time-based trial windows. Every trial is bounded strictly by an explicit count **N** of comparable real sessions—defaulting to a larger count (e.g., **10–15 real sessions**) for noisy/quantitative claims (e.g., token-saving plugins) and a **short session trial (e.g., 3–5 real sessions + smoke verification)** for clear, low-risk rule/skill improvements so initial value is not artificially delayed.
   * **Pragmatic telemetry:** Treat QuotaPulse account-wide pace and local session logs (where exposed) as coarse sanity checks alongside concrete qualitative criteria and explicit failure/stop conditions—do not assume clean per-skill statistical attribution from shared logs. Note overlapping changes explicitly.
-* **Stop, rollback & Keep/Revert check-in.** A scope violation, startup failure, breakage, or stop threshold triggers the pre-authorized restore and verifies restored state against baseline (stopping for operator recovery approval if subsequent edits make rollback unsafe). Once the target session count is reached, send one idempotent Telegram check-in showing baseline/observations, any issues, and the restore path. Mark the entity `Tried` during observation; `Keep` records `Adopted`, `Revert` runs and verifies the restore and records `Rejected`, and silence stays pending (never auto-adopting).
+* **Stop, rollback & Keep/Revert check-in.** A scope violation, startup failure, breakage, or stop threshold triggers the pre-authorized restore and verifies restored state against baseline (stopping for operator recovery approval if subsequent edits make rollback unsafe). Once the target session count is reached, send one idempotent Telegram check-in showing baseline/observations, any issues, and the restore path. Mark the entity `Tried` during observation; `Keep` records `Adopted`, `Revert` runs and verifies the restore and records `Rejected`, and silence stays pending (never auto-adopting). Before the count is reached, Dan may check the current session count and Keep or Revert by hand (approved 2026-12-22); there is still no timer.
 
 ---
 
