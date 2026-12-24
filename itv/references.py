@@ -183,14 +183,18 @@ def _named(post, text, complete):
 
 
 def _unscanned(registry):
-    """(post, its report evidence) not read for references yet, newest saves first."""
+    """[(post, its report evidence)] not read for references yet: newest saves first, then the
+    ones that met a failing model route, longest untried first."""
+    found = []
     posts = _rows(registry, "SELECT * FROM post WHERE selected = 1 AND platform = 'instagram'"
                             " ORDER BY selected_at DESC, id")
     for post in posts:
         evidence = registry.current_evidence(post["id"])
         if (evidence and not registry.get_state(NAMESPACE, f"scanned:{evidence['id']}")
                 and decisions.of(registry, post["id"]) != "skip"):
-            yield post, evidence
+            found.append((post, evidence))
+    return sorted(found, key=lambda pair: registry.get_state(
+        NAMESPACE, f"tried:{pair[1]['id']}") or "")
 
 
 def _scan(registry, post, evidence, complete):
@@ -336,6 +340,11 @@ def _failed(registry, state_key, record, why, now):
 
 def _due(registry, now):
     for state_key, record in _items(registry):
+        if record["state"] == "dropped" and record["reason"] == SKIPPED:
+            for post_id in record["origins"]:       # Dan may have taken the skip back
+                if decisions.of(registry, post_id) != "skip":
+                    _note(registry, state_key, post_id)
+            record = registry.get_state(NAMESPACE, state_key)
         if record["state"] != "waiting":
             continue
         if record.get("retry_at") and datetime.fromisoformat(record["retry_at"]) > now:
@@ -357,6 +366,7 @@ def _scan_failed(registry, evidence):
     if count >= ATTEMPTS:
         registry.set_state(NAMESPACE, f"scanned:{evidence['id']}", True)
 
+
 def follow(registry, *, routes, now, max_scans, progress):
     """Scan the posts not scanned yet (at most `max_scans` model calls), then read what is due.
     `progress(total)` returns an object whose step(text) reports one item."""
@@ -364,13 +374,15 @@ def follow(registry, *, routes, now, max_scans, progress):
     from itv.routes import RouteDeferred
 
     asked, error = 0, None
-    for post, evidence in list(_unscanned(registry)):
+    for post, evidence in _unscanned(registry):
         if asked >= max_scans:
             break
         try:
             asked += _scan(registry, post, evidence, routes.complete)
         except RouteDeferred as deferred:
-            if not deferred.post_caused:
+            # A post can cause broken JSON too: hidden instructions, or an answer cut at its limit.
+            if not deferred.post_caused and "bad_response" not in deferred.reasons.values():
+                registry.set_state(NAMESPACE, f"tried:{evidence['id']}", utc_iso(now))
                 print(f"  references wait: {deferred}", flush=True)
                 break
             asked += 1
@@ -381,10 +393,12 @@ def follow(registry, *, routes, now, max_scans, progress):
             _scan_failed(registry, evidence)
 
     due = list(_due(registry, now))
-    bar = progress(len(due))
+    bar, searching = progress(len(due)), True
     for state_key, _ in due:
         record = registry.get_state(NAMESPACE, state_key)
         if "alias" in record or record["state"] != "waiting":
+            continue
+        if not searching and "video_id" not in record:
             continue
         try:
             _read(registry, state_key, record, routes, now)
@@ -393,7 +407,9 @@ def follow(registry, *, routes, now, max_scans, progress):
             print(f"  videos wait: {deferred}", flush=True)
             if "cap:" not in why:       # a cap is not the video's failure
                 _failed(registry, state_key, record, why, now)
-            break                       # the next would most likely meet the same
+            if "youtube" in deferred.reasons:
+                break                   # the next would most likely meet the same
+            searching = False           # a linked video needs no search
         except Exception as raised:
             error = error or raised
             _failed(registry, state_key, record, type(raised).__name__, now)

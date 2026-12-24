@@ -59,7 +59,8 @@ def record(registry, entries, *, now=None):
             if not post:
                 unknown.append(key.canonical_url)
                 continue
-            registry.set_state(NAMESPACE, str(post["id"]), None if choice == CLEAR else
-                               {"decision": choice, "at": utc_iso(now)})
+            # A cleared decision is stored too, or an earlier skip would come back.
+            registry.set_state(NAMESPACE, str(post["id"]), {
+                "decision": None if choice == CLEAR else choice, "at": utc_iso(now)})
             counts[choice] = counts.get(choice, 0) + 1
     return counts, unknown

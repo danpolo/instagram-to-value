@@ -299,6 +299,25 @@ tool is still researched.
 Undo an applied change first, with Revert on its card, and run one pass. Then remove the cron line
 and close the `itv-bot` window.
 
+Going back to a revision without referenced videos needs no change to the database's structure, but
+that revision would send a result for every video read from a backlog post. Close the bot window,
+let a running pass end, and take those videos off the list before the old revision starts:
+
+```bash
+~/projects/instagram-to-value/.venv/bin/python - <<'EOF'
+import sqlite3
+from pathlib import Path
+with sqlite3.connect(Path.home() / ".local/share/instagram-to-value/registry.sqlite") as db:
+    print(db.execute("""UPDATE post SET selected = 0 WHERE platform = 'youtube'
+        AND id IN (SELECT post_id FROM post_evidence WHERE bot_update_id LIKE 'ref:%')
+        AND id NOT IN (SELECT post_id FROM post_evidence
+                       WHERE bot_update_id NOT LIKE 'ref:%')""").rowcount, "video(s) taken off")
+EOF
+```
+
+The old revision also ignores what `decide` loaded: a post you decided that way is researched again.
+Skips stored before `decide` existed still count.
+
 Going back to the Meta.ai folders: put the three `ITV/inbox` folder ids back in `drive.json`, share
 `ITV/inbox` with the service account as Viewer (without that it cannot read them). The bot needs no
 restart.
