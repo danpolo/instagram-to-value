@@ -335,7 +335,11 @@ def _visible_text(page):
     kept.append(page[at:])
     # After the last ">" there is no tag, and looking for one from every "<" would be quadratic.
     head, end, tail = "".join(kept).rpartition(">")
-    return html.unescape(re.sub(r"<[^>]*>", " ", head + end) + tail)
+    text = re.sub(r"<[^>]*>", " ", head + end) + tail
+    try:
+        return html.unescape(text)
+    except ValueError:          # a character number too long to convert: leave them all as written
+        return text
 
 
 # --- identity and primary evidence -----------------------------------------------------------

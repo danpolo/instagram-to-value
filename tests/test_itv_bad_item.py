@@ -434,3 +434,40 @@ def test_many_numbered_lines_are_parsed_in_linear_time():
     text = "1. a\nLink: x\n" + "".join(f"{n % 999 + 1}. b\n" for n in range(60_000))
     with cpu_under(5):
         drive_parser.parse("ITV saved 2026-12-15 06:00", text)
+
+
+@pytest.mark.parametrize("text", [
+    "1. a\nLink: x\nSummary: \u05d0\n" + "a\n" * 400_000,      # one long field
+    "Link: x\n" * 40_000,                                      # entries without a title line
+], ids=["one long field", "no title lines"])
+def test_a_very_long_report_is_parsed_in_linear_time(text):
+    from itv import drive_parser
+    with cpu_under(8):
+        drive_parser.parse("ITV saved 2026-12-15 06:00", text)
+
+
+def test_a_multiline_field_keeps_its_lines_and_blanks():
+    from itv import drive_parser
+    text = ("1. a\nLink: https://www.instagram.com/p/AAA/\nSummary: one\ntwo\n\n\nTool: three\nfour\n"
+            "Link: https://www.instagram.com/p/BBB/\nSummary: five\n")
+    found = drive_parser.parse("ITV saved 2026-12-15 06:00", text)
+    assert [e.summary for e in found.entries] == ["one\ntwo\n\n\nTool: three\nfour"]
+    assert [g.locator for g in found.gaps] == ["after #1"]
+
+
+def test_a_name_repeated_all_over_a_post_is_matched_in_linear_time():
+    from itv import pointers
+    from itv.records import ParsedEntry
+    answer = {"pointers": [{"name": "zed", "type": "tool", "resolved": True}],
+              "claims": [{"text": "zed", "stance": "supports", "about": ["zed"]}] * 20}
+    entry = ParsedEntry(url="https://www.instagram.com/p/AAA/", title="t",
+                        caption="zed is quick. " * 1_600)
+    with cpu_under(4):
+        found = pointers.extract(entry, complete=lambda prompt, schema: answer)
+    assert len(found.claims) == 20 and all(c.pointer.name == "zed" for c in found.claims)
+
+
+def test_a_page_with_an_absurd_character_number_is_still_read():
+    web = Web({"https://example.com/": {"content_type": "text/html", "text": (
+        "<p>one &amp; two</p>&#" + "1" * 5000 + ";")}})
+    assert "two" in audit_module._Web(web, NOW).fetch("https://example.com/")

@@ -40,7 +40,7 @@ class _Block:
     ordinal: int | None
     locator: str
     title: str = ""
-    values: dict = field(default_factory=dict)
+    values: dict = field(default_factory=dict)     # attribute -> its pieces, joined at the end
     extras: list = field(default_factory=list)
     open: str = ""               # the multiline value that further lines continue
     blanks: int = 0
@@ -76,11 +76,10 @@ def parse(name, text):
     lines = [line.removesuffix("\r") for line in text.lstrip("\ufeff").split("\n")]
     observed_at = _observed_at(name)
     gaps = [] if observed_at else [Gap("the Doc name holds no time", "name", name[:200])]
-    blocks, block, heartbeat = [], None, False
+    blocks, block, heartbeat, last = [], None, False, 0     # last: the newest entry number
 
     def headless():
-        after = next((b.ordinal for b in reversed(blocks) if b.ordinal is not None), 0)
-        blocks.append(_Block(None, f"after #{after}"))
+        blocks.append(_Block(None, f"after #{last}"))
         return blocks[-1]
 
     for index, line in enumerate(lines):
@@ -88,6 +87,7 @@ def parse(name, text):
         if numbered and _starts_entry(lines, index, int(numbered[1]), block):
             block = _Block(int(numbered[1]), f"#{int(numbered[1])}", numbered[2].strip(" \t"))
             blocks.append(block)
+            last = block.ordinal
             continue
         key = _KEY.fullmatch(line)
         if key and key[1] == "Gap":
@@ -105,7 +105,7 @@ def parse(name, text):
             if attr is None:
                 block.extras.append((key[1], value))
                 if block.open in _PROSE:       # perhaps "Tool: what it does" in a list: keep both
-                    block.values[block.open] += "\n" * (block.blanks + 1) + line
+                    block.values[block.open].append("\n" * (block.blanks + 1) + line)
                     block.blanks = 0
                 continue
             if attr == "url" and attr in block.values:    # the next entry lost its title line
@@ -114,12 +114,12 @@ def parse(name, text):
                 block.stray = block.stray or line
                 block.open = ""
                 continue
-            block.values[attr] = value
+            block.values[attr] = [value]
             block.open, block.blanks = attr if attr in _MULTILINE else "", 0
         elif not line.strip():
             block.blanks += 1
         elif block.open:
-            block.values[block.open] += "\n" * (block.blanks + 1) + line
+            block.values[block.open].append("\n" * (block.blanks + 1) + line)
             block.blanks = 0
         else:
             block.stray = block.stray or line
@@ -127,7 +127,7 @@ def parse(name, text):
     entries, extras = [], []
     for block in blocks:
         entry = ParsedEntry(title=block.title, ordinal=block.ordinal or 0,
-                            **{"url": "", **block.values})
+                            **{"url": "", **{k: "".join(v) for k, v in block.values.items()}})
         post = entry.key
         if block.ordinal is None or post is None or post.platform != "instagram":
             reason = ("an entry without a numbered title" if block.ordinal is None

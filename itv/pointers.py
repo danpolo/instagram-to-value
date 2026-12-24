@@ -117,9 +117,16 @@ def _sentences(text):
     return [*spans, (start, len(text))]
 
 
-def _around(spans, text, match):
-    """The sentence(s) of `text` that `match` touches."""
-    return " ".join(text[a:b] for a, b in spans if a < match.end() and match.start() < b).strip()
+def _around(spans, text, matches):
+    """The sentences of `text` that any of `matches` touches, each once. Both are in text order,
+    so one walk over them is enough."""
+    touched, at = [], 0
+    for a, b in spans:
+        while at < len(matches) and matches[at].end() <= a:
+            at += 1
+        if at < len(matches) and matches[at].start() < b:
+            touched.append(text[a:b])
+    return " ".join(touched).strip()
 
 
 def _written_repos(field, *, may_be_cut):
@@ -238,7 +245,7 @@ def extract(entry, *, complete, known=None):
             continue
         stance = Stance(item.get("stance", Stance.CONTEXT))
         about = {squash_name(n) for n in item.get("about", [])} & pointers.keys()
-        sentence = " ".join(_around(spans, text, m) for m in matches)
+        sentence = _around(spans, text, matches)
         named = {k for k, p in pointers.items() if _occurrences(p.name, sentence)}
         if stance == Stance.COUNTERS:
             targets = about or named
