@@ -68,7 +68,7 @@ _INSTAGRAM_PATH = re.compile(
     r"^/(?:(?!p/|reel/|reels/|tv/)[A-Za-z0-9._]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)/?$"
 )
 _YOUTUBE_HOSTS = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com"})
-_YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 _PLATFORMS = ("instagram", "youtube")
 
 
@@ -120,9 +120,9 @@ def parse_post_url(url):
     elif host in _YOUTUBE_HOSTS:
         if parts.path == "/watch":
             video = parse_qs(parts.query).get("v", [""])[0]
-        elif parts.path.startswith("/shorts/"):
-            video = parts.path.removeprefix("/shorts/").strip("/")
-    return PostKey("youtube", video) if _YOUTUBE_ID.match(video) else None
+        elif parts.path.startswith(("/shorts/", "/live/")):
+            video = parts.path.split("/", 2)[2].strip("/")
+    return PostKey("youtube", video) if _YOUTUBE_ID.fullmatch(video) else None
 
 
 # --- entity identity -------------------------------------------------------------------------

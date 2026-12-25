@@ -946,3 +946,46 @@ def test_a_link_refused_by_an_earlier_version_is_read_now(tmp_path, home):
 
     [result] = [m for m in pilot.messages() if m.startswith("Result for ")]
     assert "Unresolved" not in result
+
+
+def test_a_video_read_for_a_post_dan_skipped_is_answered_when_he_sends_it(tmp_path, home):
+    cloud = Videos([clip(A, text="about mu-scribe " * 40)])
+    until = "2026-12-31T00:00:00Z"
+    pilot = start(tmp_path, home, cloud, backlog_until=until)
+    saved(pilot, ("First", f"Watch {watch(A)} today."))
+    assert pilot.run() == 0
+    assert decide(pilot, tmp_path, f"{post_url(1)} skip") == 0
+    pilot.api.message(watch(A))
+    pilot.bot(backlog_until=until)
+
+    assert pilot.run() == 0
+    pilot.bot(backlog_until=until)
+
+    assert cloud.watched == [A]
+    assert any(m.startswith(f"Result for {watch(A)}") for m in pilot.messages())
+
+
+def test_fifty_links_in_one_message_stay_within_the_daily_cap(tmp_path, home):
+    class Capped(Videos):
+        left = 10
+
+        def video(self, video_id):
+            if not self.left:
+                raise r.RouteDeferred({"youtube": "cap:requests"})
+            self.left -= 1
+            return super().video(video_id)
+
+    ids = [f"invented{n:03}" for n in range(50)]
+    cloud = Capped([clip(v, reason="no captions") for v in ids])
+    pilot = start(tmp_path, home, cloud)
+    send(pilot, "\n".join(map(watch, ids)))
+    assert sum(m.startswith("Got it: ") for m in pilot.messages()) == 50
+
+    assert pilot.run() == 0
+    assert cloud.watched == ids[:10] and counts(pilot) == tally(50, dropped=10, waiting=40)
+    cloud.left = 10
+    assert pilot.run() == 0
+    pilot.bot()
+
+    assert cloud.watched == ids[:20]            # in the order he sent them, none twice
+    assert sum(m.startswith("Not evaluated: ") for m in pilot.messages()) == 20

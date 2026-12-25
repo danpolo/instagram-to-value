@@ -90,6 +90,11 @@ def test_instagram_urls_share_one_case_preserved_key(url):
     "https://user@www.instagram.com/p/AbC/", "https://www.instagram.com/someone/",
     "https://www.instagram.com/p/p/AbC/",
     "https://www.instagram.com/p//", "https://www.youtube.com/watch?v=short", "not a url", "",
+    "https://www.youtube.com/playlist?list=PLinvented", "https://www.youtube.com/@invented",
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ%0A", "https://youtu.be.evil.example/dQw4w9WgXcQ",
+    "https://www.youtube.com.evil.example/watch?v=dQw4w9WgXcQ",
+    "https://evil.example/youtu.be/dQw4w9WgXcQ", "https://notyoutube.com/watch?v=dQw4w9WgXcQ",
+    "https://youtube.com@evil.example/watch?v=dQw4w9WgXcQ",
 ])
 def test_rejects_urls_that_are_not_posts(url):
     assert parse_post_url(url) is None
@@ -97,7 +102,8 @@ def test_rejects_urls_that_are_not_posts(url):
 
 @pytest.mark.parametrize("url", [
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3", "https://youtu.be/dQw4w9WgXcQ?si=abc",
-    "https://youtube.com/shorts/dQw4w9WgXcQ",
+    "https://youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube.com/live/dQw4w9WgXcQ?si=abc",
+    "https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=PLinvented&index=2",
 ])
 def test_youtube_urls_keep_the_exact_video_id(url):
     assert parse_post_url(url) == PostKey("youtube", "dQw4w9WgXcQ")

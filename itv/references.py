@@ -243,7 +243,8 @@ def _scan(registry, post, evidence, complete):
 
 
 def _submitted(registry):
-    """Put each YouTube link Dan sent, and whose video is not read yet, into the queue."""
+    """Queue each YouTube link Dan sent. A video already read is not read again, but is his from
+    then on, also when he skipped the post that named it."""
     for post in _rows(registry,
                       "SELECT p.* FROM post p WHERE p.platform = 'youtube' AND p.selected = 1"
                       " AND EXISTS (SELECT 1 FROM post_evidence e WHERE e.post_id = p.id"
@@ -251,8 +252,7 @@ def _submitted(registry):
                       " ORDER BY p.id"):
         key = f"item:yt:{post['external_id']}"
         record = registry.get_state(NAMESPACE, key)
-        if not registry.current_evidence(post["id"]) and (
-                not record or post["id"] not in record["origins"]):
+        if not record or post["id"] not in record["origins"]:
             _note(registry, key, post["id"], video_id=post["external_id"],
                   url=post["canonical_url"])
 

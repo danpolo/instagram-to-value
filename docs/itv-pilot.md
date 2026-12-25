@@ -317,6 +317,8 @@ you picked: it is never backlog, and its result comes to you.
 - The reading rules of referenced videos apply: 10 reads a day for both together, a failed read tried
   again after 12 hours, five times in all, then the same one answer. Your links are read first. One
   over the daily cap waits for a later pass, without a message; `status` shows it.
+- Watch, `youtu.be`, Shorts and live links work. A playlist or channel address names no single
+  video and is not read; a watch link inside a playlist reads that one video.
 - A link you send again is not read again. The cap of 3 videos per post does not apply to yours.
 
 ## Referenced videos
