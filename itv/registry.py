@@ -446,9 +446,11 @@ class Registry:
     def current_evidence(self, post_id):
         """The most recently seen report revision (latest revision on a tie), with `fields` decoded.
 
-        Bot submissions are evidence of selection only and are never returned here.
+        Bot submissions are evidence of selection only and are never returned here. The text of a
+        video a post refers to (`itv.references`, marked `ref:`) counts as a report's does.
         """
-        row = self._one("SELECT * FROM post_evidence WHERE post_id = ? AND receipt_id IS NOT NULL"
+        row = self._one("SELECT * FROM post_evidence WHERE post_id = ? AND (receipt_id IS NOT NULL"
+                        " OR bot_update_id LIKE 'ref:%')"
                         " ORDER BY last_seen_at DESC, revision DESC LIMIT 1", post_id)
         if row:
             row["fields"] = json.loads(row.pop("fields_json"))

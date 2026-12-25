@@ -6,6 +6,7 @@ listicle cap, and routing"; AC-11).
     routes.fetch(url)               -> {"route", "url", "content_type", "text"}
     routes.fetch(url, exact=True)   -> the same, direct route only
     routes.complete(prompt, schema) -> dict matching `schema`
+    routes.video(video_id)          -> `itv.video.read`: a YouTube video's captions and channel
 
 The route list is fixed: SearXNG then Tavily free; direct fetch then keyless Jina Reader;
 one Gemini model then one OpenRouter `:free` model. When every route in a chain fails or is
@@ -30,6 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, urlencode, urljoin, urlsplit
 
+from itv import video as _video
 from secrets_lib import load_secret as _load_secret
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -68,6 +70,7 @@ class Config:
     tavily_credits_per_month: int = 900
     direct_requests_per_day: int = 300
     jina_requests_per_day: int = 100
+    youtube_requests_per_day: int = 10
     gemini_model: str = ALLOWED_MODELS["gemini"][0]
     gemini_requests_per_day: int = 100
     gemini_tokens_per_day: int = 200_000
@@ -373,12 +376,13 @@ def _results(route, data, limit):
 
 class Routes:
     def __init__(self, *, ledger, config=Config(), transport=http_send,
-                 load_secret=_load_secret, resolve=resolve_host):
+                 load_secret=_load_secret, resolve=resolve_host, video_reader=_video.read):
         self.ledger = ledger
         self.config = config
         self.transport = transport
         self.load_secret = load_secret
         self.resolve = resolve
+        self.video_reader = video_reader
         self.last_route = None  # (route, model) of the last successful complete()
 
     def _first(self, chain):
@@ -488,6 +492,18 @@ class Routes:
         self.ledger.reserve("jina", requests_per_day=self.config.jina_requests_per_day)
         response = self._call("GET", JINA_URL + url, timeout=self.config.fetch_timeout_s)
         return self._page("jina", url, response)
+
+    # video
+
+    def video(self, video_id):
+        return self._first([("youtube", lambda: self._youtube(video_id))])
+
+    def _youtube(self, video_id):
+        self.ledger.reserve("youtube", requests_per_day=self.config.youtube_requests_per_day)
+        try:
+            return self.video_reader(video_id)
+        except _video.Failed as e:
+            raise _Failed(str(e)) from None
 
     # text
 

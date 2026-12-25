@@ -4,7 +4,8 @@
         ...
     failures.record(registry, item, error, now=now, what=label)   # an error nobody expected
 
-An item is `post:<id>`, `entity:<id>`, `pick:<intent key>` or `proposal:<entity id>`. The error is
+An item is `post:<id>`, `entity:<id>`, `pick:<intent key>`, `proposal:<entity id>`, `scan:<post id>`
+or `video:<reference key>` (the last two are only counted here when the process ends). The error is
 counted, printed by type and place (never its message, which may quote private values) and listed by
 `itv_pilot.py status`. After MAX_TRIES the item is left alone until `itv_pilot.py retry`, or until
 `version` (what the work starts from) changes. An item that was being worked on when the process

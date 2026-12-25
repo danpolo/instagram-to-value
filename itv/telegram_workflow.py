@@ -28,6 +28,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from itv import references
 from itv.records import Gap, digest, parse_post_url, utc_iso
 
 KIND = "telegram_send"
@@ -324,6 +325,7 @@ class Consumer:
 
     def _queue_post_replies(self):
         due = utc_iso(self.clock() - timedelta(hours=self.gap_hours))
+        closed = references.closed(self.registry)
         for post in self._rows(
                 "SELECT p.*,"
                 " EXISTS (SELECT 1 FROM post_evidence e WHERE e.post_id = p.id"
@@ -350,7 +352,7 @@ class Consumer:
                     and gap_notice not in ("pending:0", "done:1")):
                 queue_message(self.registry, f"post:{post_id}:followup",
                               f"Follow-up: {url}\nIt has now arrived in a report.")
-            if post["disposition"] and not self._is_backlog(post_id):
+            if post["disposition"] and post_id not in closed and not self._is_backlog(post_id):
                 queue_message(self.registry, f"post:{post_id}:result", self._result_text(post))
 
     def _is_backlog(self, post_id):
@@ -358,10 +360,13 @@ class Consumer:
         return bool(self.backlog_until and self._rows(
             "SELECT 1 FROM post p WHERE p.id = ? AND p.selected_at <= ? AND NOT EXISTS"
             " (SELECT 1 FROM post_evidence e WHERE e.post_id = p.id"
-            "  AND e.bot_update_id IS NOT NULL)", post_id, self.backlog_until))
+            "  AND e.bot_update_id IS NOT NULL AND e.bot_update_id NOT LIKE 'ref:%')",
+            post_id, self.backlog_until))
 
     def _result_text(self, post):
         lines = [f"Result for {post['canonical_url']}: {post['disposition'].replace('_', ' ')}"]
+        if named := references.origins(self.registry, post):
+            lines.append(f"Named in: {', '.join(named[:3])}")
         if post["disposition_reason"]:
             lines.append(post["disposition_reason"])
         for entity in self._rows(
@@ -387,7 +392,7 @@ class Consumer:
     def _queue_picklists(self):
         for intent in self.registry.intents(state="pending", kind="listicle_picklist"):
             post_id = intent["payload"].get("post_id")
-            if self._is_backlog(post_id):
+            if self._is_backlog(post_id) or post_id in references.closed(self.registry):
                 continue                    # stays pending: due if Dan submits the link
             post = self.registry.get_post(post_id)
             entities = [self.registry.get_entity(i)

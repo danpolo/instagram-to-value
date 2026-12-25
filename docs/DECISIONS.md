@@ -9,7 +9,7 @@
 | Pilot data | **Bundle**. Use an explicitly curated, secret-free summary of harnesses, coarse OS/server capabilities, installed global tools/skills and related constraints. Keep private repo contents, raw logs and secrets local. |
 | Read-only planner | **Revision 7 replaces the agy-first answer.** Qualify both agy and Claude Code with verified write/command denial, then pick per launch by QuotaPulse weekly pace and headroom. No Codex or paid API without per-run authorization. The scoped diff/recipe path can still deliver first value. |
 | Trial and qualification | Passive natural-work trials bounded only by a session count N (3–5 low-risk, 10–15 quantitative), never by calendar time. Telegram Keep/Revert, the 15 real-post set, strict isolation for untrusted execution and risky changes. |
-| Scope | One global workflow profile, deterministic checks and exact-key entity dedupe. At most five deep audits per post. Dan maintains the creator roster under `ITV/control/`. Defer repo profiles. Use YouTube only for explicitly submitted links. |
+| Scope | One global workflow profile, deterministic checks and exact-key entity dedupe. At most five deep audits per post. Dan maintains the creator roster under `ITV/control/`. Defer repo profiles. Use YouTube for explicitly submitted links and for videos a saved post refers to (2026-12-24, below). |
 | Gate 0 | Cancelled 2026-12-22 (superseded by Muse, see below). |
 
 ## Recorded 2026-12-22: Muse check
@@ -39,6 +39,14 @@ Dan's words the same day on models: "i want to use sonnet 5.6 and opus 5.6, for 
 ### Planner canary run, 2026-12-22 17:13 Israel time: no launch
 
 Both canaries were refused by the planner's own optional-work quota check before any model call, so **neither harness is qualified, 0 of 3 launches are used, and cap 5 cannot be enabled yet**. The agy no-model permission preflight passed. The reserve was not changed. Canary A still stands; rerun both commands when the check allows.
+
+## Recorded 2026-12-24: referenced videos
+
+Dan's words, about two backlog posts: "(next time there are references to other videos add the videoes as source to be scraped and turned to value and their authors as well)".
+
+A video that a saved post refers to, and its author, become sources. This replaces "YouTube only if Dan submits a link" for referenced videos only; the other rules of the plan stay, including no ITV-side Instagram scraping.
+
+Chosen while building it (change any of them by saying so): YouTube only; a named video is used only on a certain title and channel match; 3 videos per post and 10 a day; references of references are not followed; the channel is listed as a candidate and added to no watchlist.
 
 ## Pending authorization and evidence
 

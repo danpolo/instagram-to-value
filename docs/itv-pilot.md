@@ -27,8 +27,9 @@ check).
 5. Carries out Keep, Revert and stops.
 6. Answers each "change the plan" note with a revised card, or says why it cannot (see below).
 7. Reports requests that expired, and answers each **Ask again** tap (see below).
-8. Researches selected posts as QuotaPulse allows, 20 at most (`--max-posts`).
-9. Looks up at most 3 shortlisted repositories and asks about at most one new change at a time.
+8. Reads the videos that saved posts refer to (see Referenced videos).
+9. Researches selected posts as QuotaPulse allows, 20 at most (`--max-posts`).
+10. Looks up at most 3 shortlisted repositories and asks about at most one new change at a time.
 
 Posts never tried go first. A post that failed, or waited for a route or for capacity, is tried again
 after them, longest untried first. A link you submitted yourself is the exception: once it has
@@ -60,6 +61,9 @@ shows `Timeout` and where the pass was. The next pass says in the log, in Telegr
 that the last one did not finish, and counts a failed try for what it was working on. `status` also
 says so while a pass is running. The cron line adds an outer limit for a process that cannot end
 itself.
+
+Looking for the videos a post refers to, and reading one video, count the same way: one that keeps
+ending the pass is given up after 3 tries, and until then goes behind the others.
 
 A repository found by searching for a tool's name, which no saved post links, can still be
 shortlisted. Its card says so in the first risk line: check that it is the one you meant.
@@ -231,11 +235,30 @@ SearXNG for one `test` search; it sends no message and writes nothing. It exits 
 
 ## Start
 
-The bot, in its own window (again after a reboot):
+The bot, as a systemd user service, so that it comes back by itself after it stops or after a reboot
+(a reboot needs lingering: `loginctl show-user "$USER" -p Linger` says `yes`). Save this as
+`~/.config/systemd/user/itv-bot.service`:
+
+```ini
+[Unit]
+Description=Instagram-to-Value Telegram bot
+
+[Service]
+Type=forking
+ExecStart=/usr/bin/tmux -L itv-bot new-session -d -s itv-bot -n main 'cd %h/.local/share/itv-release && %h/projects/instagram-to-value/.venv/bin/python scripts/itv_pilot.py bot'
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target
+```
 
 ```bash
-/usr/bin/tmux new-window -d -t agents -n itv-bot 'cd ~/.local/share/itv-release && ~/projects/instagram-to-value/.venv/bin/python scripts/itv_pilot.py bot'
+systemctl --user daemon-reload && systemctl --user enable --now itv-bot
 ```
+
+`tmux -L itv-bot attach` shows it. A second bot cannot run: each takes a lock beside the database and
+holds it while it lives. After moving the pinned copy, `systemctl --user restart itv-bot`.
 
 One pass by hand first, and check its output:
 
@@ -283,10 +306,57 @@ own session id as `session_id`, so that a session the pass also reads counts onc
 `startup_failure`, `breakage` or `scope_violation` with a short text to stop the trial. After the
 last comparable session the bot asks you to Keep or Revert, and the next pass carries it out.
 
+## Referenced videos
+
+A YouTube video that a saved post links, or names by title and speaker, becomes a post of its own.
+It is read with `yt-dlp` (captions only, no login, no cookies), then researched like any post. Its
+result names the post it came from. A video from a backlog post is backlog too.
+
+- A named video is used only on a certain match: one search result with that exact title, on that
+  channel. Otherwise it is recorded as unresolved, and nothing is guessed.
+- At most 3 videos per post and 10 reads a day. A video's own links and mentions are not followed.
+- A video without captions is recorded once. A read that fails (YouTube blocking, network) is tried
+  again after 12 hours, five times in all. Only the start of a long transcript is read (13 kB).
+- `status` counts references found, read, unresolved, dropped and waiting, and lists the channels.
+  A channel is not added to any watchlist: Muse watches Instagram creators only.
+- Instagram and TikTok videos that a post links are recorded as dropped.
+
+`yt-dlp` must be installed (on `PATH` or `~/.local/bin`). `pip install -U yt-dlp` or the like fixes
+most `failed` reads after YouTube changes something.
+
+## Your decisions on posts
+
+    ~/projects/instagram-to-value/.venv/bin/python scripts/itv_pilot.py decide decisions.txt
+
+One `<post address> try|save|skip` per line (`clear` takes one back; `#` starts a comment). A decided
+post is not researched, sends no result, and the tools it names are not proposed. Videos that a `try`
+or `save` post refers to are still followed; a skipped post's are not. A file with a bad line changes
+nothing. A decided post that was never read has no tools on record, so a later post naming the same
+tool is still researched.
+
 ## Stop and roll back
 
 Undo an applied change first, with Revert on its card, and run one pass. Then remove the cron line
-and close the `itv-bot` window.
+and stop the bot (`systemctl --user disable --now itv-bot`).
+
+Going back to a revision without referenced videos needs no change to the database's structure, but
+that revision would send a result for every video read from a backlog post. Stop the bot service,
+let a running pass end, and take those videos off the list before the old revision starts:
+
+```bash
+~/projects/instagram-to-value/.venv/bin/python - <<'EOF'
+import sqlite3
+from pathlib import Path
+with sqlite3.connect(Path.home() / ".local/share/instagram-to-value/registry.sqlite") as db:
+    print(db.execute("""UPDATE post SET selected = 0 WHERE platform = 'youtube'
+        AND id IN (SELECT post_id FROM post_evidence WHERE bot_update_id LIKE 'ref:%')
+        AND id NOT IN (SELECT post_id FROM post_evidence
+                       WHERE bot_update_id NOT LIKE 'ref:%')""").rowcount, "video(s) taken off")
+EOF
+```
+
+The old revision also ignores what `decide` loaded: a post you decided that way is researched again.
+Skips stored before `decide` existed still count.
 
 Going back to the Meta.ai folders: put the three `ITV/inbox` folder ids back in `drive.json`, share
 `ITV/inbox` with the service account as Viewer (without that it cannot read them). The bot needs no
@@ -294,7 +364,8 @@ restart.
 
 ## Not covered by the pilot
 
-- Videos are not researched, and watchlist posts are not processed.
+- A YouTube link you send the bot yourself is not read (no post refers to it), and watchlist
+  posts are not processed.
 - A note cannot change what is installed, only where it loads and how long the trial runs.
 - An expired request is not asked again unless you tap **Ask again**.
 - Collected sessions carry no metrics, so the check-in card shows no numbers from them.
