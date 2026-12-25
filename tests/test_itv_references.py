@@ -12,7 +12,7 @@ import pytest
 
 from itv import decisions, intake, references, video
 from itv import routes as r
-from itv.records import PostKey
+from itv.records import Gap, PostKey
 from itv.registry import Registry
 from test_approval import no_network  # noqa: F401
 from test_itv_pilot import API_KEY, SHORTCODE, Cloud, Pilot, add_report, itv_pilot, report
@@ -780,3 +780,169 @@ def test_text_that_cannot_be_encoded_is_cleaned_where_it_is_read():
     for value in found.values():
         value.encode("utf-8")
     assert found["title"] == "a ? title" and found["text"] == "said ? this"
+
+
+# --- a link Dan sends the bot -----------------------------------------------------------------
+
+def send(pilot, text, **sender):
+    pilot.api.message(text, **sender)
+    pilot.bot()
+
+
+def about(pilot, video_id):
+    return [m for m in pilot.messages() if video_id in m]
+
+
+def test_a_link_dan_sends_is_read_once_and_answered_like_a_saved_post(tmp_path, home, capsys):
+    cloud = Videos([clip(A, text="today we show mu-scribe for notes " * 20)])
+    pilot = start(tmp_path, home, cloud, backlog_until="2026-12-31T00:00:00Z")
+    send(pilot, f"https://youtu.be/{A}")
+    assert about(pilot, A) == [f"Got it: {watch(A)}"] and not cloud.watched
+
+    assert pilot.run() == 0
+    assert pilot.run() == 0
+    send(pilot, watch(A))
+
+    assert cloud.watched == [A] and counts(pilot) == tally(1, read=1)
+    assert video_post(pilot, A)["disposition"]
+    assert not pilot.rows("SELECT 1 FROM gap")
+    [result] = [m for m in pilot.messages() if m.startswith(f"Result for {watch(A)}")]
+    assert "mu-scribe" in result and "Named in" not in result
+    assert "named in" not in status(pilot, capsys)
+
+
+def test_a_link_from_anyone_else_is_ignored(tmp_path, home):
+    cloud = Videos([clip(A, text="words " * 100)])
+    pilot = start(tmp_path, home, cloud)
+    send(pilot, watch(A), user=999)
+
+    assert pilot.run() == 0
+
+    assert not cloud.watched and not video_post(pilot, A) and not pilot.messages()
+
+
+@pytest.mark.parametrize("given, why", [
+    ({"reason": "no captions"}, "no usable text: no captions"),
+    ({"reason": "unavailable"}, "no usable text: unavailable"),
+    ({"text": "hm"}, "no usable text: captions too short"),
+])
+def test_a_sent_video_without_usable_text_gets_one_plain_answer(given, why, tmp_path, home,
+                                                                capsys):
+    cloud = Videos([clip(A, **given)])
+    pilot = start(tmp_path, home, cloud)
+    send(pilot, watch(A))
+
+    for _ in range(3):
+        assert pilot.run() == 0
+        pilot.bot()
+
+    assert cloud.watched == [A]
+    assert about(pilot, A) == [f"Got it: {watch(A)}",
+                               f"Not evaluated: {watch(A)}\nThe video has {why}."]
+    assert why in status(pilot, capsys)
+
+
+def test_a_sent_video_that_cannot_be_read_is_answered_once_after_the_last_try(tmp_path, home):
+    cloud = Videos()
+    cloud.video_errors = ["blocked"] * 5
+    pilot = start(tmp_path, home, cloud)
+    send(pilot, watch(A))
+
+    for n in range(5):
+        pilot.run()
+        pilot.bot()
+        assert len(about(pilot, A)) == (1 if n < 4 else 2)
+        pilot.clock.advance(hours=13)
+        pilot.usage = {**pilot.usage, "fetched_at": pilot.clock().isoformat()}
+
+    pilot.bot()
+    assert about(pilot, A)[1:] == [f"Not evaluated: {watch(A)}\nThe video could not be read: "
+                                   "blocked."]
+
+
+def test_several_links_in_one_message_are_each_read(tmp_path, home):
+    cloud = Videos([clip(A, text="words " * 100), clip(B, reason="no captions"),
+                    clip(C, text="words " * 100), clip(D, text="words " * 100)])
+    pilot = start(tmp_path, home, cloud)
+    send(pilot, f"these: {watch(A)}, https://youtu.be/{B} and {watch(C)} {watch(D)}")
+
+    assert pilot.run() == 0
+    pilot.bot()
+
+    assert cloud.watched == [A, B, C, D]        # the cap of 3 is for one post's references
+    assert counts(pilot) == tally(4, read=3, dropped=1)
+    assert sum(m.startswith("Result for ") for m in pilot.messages()) == 3
+    assert sum(m.startswith("Not evaluated: ") for m in pilot.messages()) == 1
+
+
+def test_dans_links_are_read_first_and_wait_for_the_daily_cap(tmp_path, home):
+    class Capped(Videos):
+        left = 1
+
+        def video(self, video_id):
+            if not self.left:
+                raise r.RouteDeferred({"youtube": "cap:requests"})
+            self.left -= 1
+            return super().video(video_id)
+
+    cloud = Capped([clip(A, text="words " * 100), clip(B, text="words " * 100)])
+    pilot = start(tmp_path, home, cloud)
+    saved(pilot, ("First", f"Watch {watch(A)} today."))
+    cloud.left = 0
+    assert pilot.run() == 0                     # the saved post's video is found, not yet read
+    send(pilot, watch(B))
+    cloud.left = 1
+
+    assert pilot.run() == 0
+
+    assert cloud.watched == [B] and counts(pilot) == tally(2, read=1, waiting=1)
+
+
+def test_sending_a_referenced_video_makes_it_dans_own(tmp_path, home):
+    ids = [A, B, C, D]
+    cloud = Videos([clip(v, title=f"Talk {v}", text="about mu-scribe " * 40) for v in ids])
+    until = "2026-12-31T00:00:00Z"
+    pilot = start(tmp_path, home, cloud, backlog_until=until)
+    saved(pilot, ("First", "Watch " + " and ".join(map(watch, ids)) + " now."))
+    assert pilot.run() == 0                     # D is over the cap of its post
+    pilot.bot(backlog_until=until)
+    assert not any(m.startswith("Result for ") for m in pilot.messages())
+
+    pilot.api.message(f"{watch(A)} {watch(D)}")
+    pilot.bot(backlog_until=until)
+    assert not any(m.startswith("Not evaluated") for m in pilot.messages())
+    assert pilot.run() == 0
+    pilot.bot(backlog_until=until)
+
+    assert cloud.watched == [A, B, C, D]
+    for video_id in (A, D):
+        assert any(m.startswith(f"Result for {watch(video_id)}") for m in pilot.messages())
+    assert not any(m.startswith(f"Result for {watch(B)}") for m in pilot.messages())
+
+
+def test_a_sent_video_dan_skips_is_left_alone(tmp_path, home):
+    cloud = Videos([clip(A, text="words " * 100)])
+    pilot = start(tmp_path, home, cloud)
+    send(pilot, watch(A))
+    assert decide(pilot, tmp_path, f"{watch(A)} skip") == 0
+
+    assert pilot.run() == 0
+    pilot.bot()
+
+    assert not cloud.watched and about(pilot, A) == [f"Got it: {watch(A)}"]
+
+
+def test_a_link_refused_by_an_earlier_version_is_read_now(tmp_path, home):
+    cloud = Videos([clip(A, text="about mu-scribe " * 40)])
+    pilot = start(tmp_path, home, cloud)
+    send(pilot, watch(A))
+    post_id = video_post(pilot, A)["id"]
+    with pilot.registry() as reg:               # what that version stored
+        reg.set_state("itv_bot", f"youtube:{A}", True)
+        reg.record_gap(Gap("youtube_evidence_unavailable", locator="bot"), post_id=post_id)
+
+    assert pilot.run() == 0
+    pilot.bot()
+
+    [result] = [m for m in pilot.messages() if m.startswith("Result for ")]
+    assert "Unresolved" not in result

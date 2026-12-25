@@ -19,7 +19,8 @@ approved; read the finished sessions in the harness logs into the open trials (m
 out Keep, Revert and stops (these and the applies are never held back by quota: a restore must not
 wait); answer his "change the plan" notes with a new version to approve, or why not (no model);
 report expired requests and, where he tapped "Ask again", send a new version or why not (no model);
-read the videos that saved posts refer to (free routes only, within their own daily caps);
+read the videos that saved posts refer to and those Dan sent the bot (free routes only, within
+their own daily caps);
 research the selected posts that QuotaPulse allows; ask about at most one change. Watchlist posts are
 stored and not processed. The pass only queues messages; the bot sends them. Every step is safe to
 run again. A failed step makes the pass exit non-zero and is told to Dan once, and once more if it
@@ -707,7 +708,8 @@ def status(registry):
         elif post["platform"] == "instagram":
             state = "waiting: not in a report yet"
         else:
-            state = "waiting: videos are not researched in the pilot"
+            why = references.refusal(registry, post)
+            state = f"not evaluated: {why}" if why else "waiting: the video is not read yet"
         if named := references.origins(registry, post):
             state += f"  (named in {', '.join(named[:3])})"
         print(f"{post['canonical_url']}  {state}")
@@ -760,9 +762,11 @@ def _references_status(registry):
             continue
         label = record.get("url") or " by ".join(
             filter(None, [f'"{record["title"]}"' if record["title"] else "", record["author"]]))
-        named = registry.get_post(record["origins"][0])["canonical_url"]
+        named = [url for url in (registry.get_post(i)["canonical_url"] for i in record["origins"])
+                 if url != label]        # a link Dan sent names itself
         why = f": {record['reason']}" if record["reason"] else ""
-        print(f"  {record['state']}  {label}{why}  (named in {named})")
+        print(f"  {record['state']}  {label}{why}"
+              + (f"  (named in {named[0]})" if named else ""))
     if candidates := references.channels(registry):
         print("channels to follow (not on any watchlist):")
         for channel in candidates:

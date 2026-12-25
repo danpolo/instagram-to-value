@@ -1,4 +1,5 @@
-"""Videos that a saved post refers to become sources of their own.
+"""Videos that a saved post refers to become sources of their own, and so does a YouTube link Dan
+sends the bot.
 
     follow(registry, routes=..., now=..., max_scans=...)    # one bounded step of a pass
 
@@ -7,6 +8,9 @@ read directly; a model names the videos that are only named, and a title or auth
 the post's own text holds it. A named video is used only on a certain match: a title and an author,
 one search result with that title, and a video whose title and channel both say so. Anything else
 is recorded as unresolved.
+
+Dan's own link waits in the same queue, ahead of the others, with its own post as the one that
+named it. It does not count against another post's cap.
 
 A video that is read becomes a selected `post` row with evidence marked `ref:<id>`, so research,
 proposals and replies treat it like any post, and its channel is stored beside the saved creators.
@@ -111,7 +115,16 @@ def origins(registry, post):
     if post["platform"] != "youtube":
         return []
     record = registry.get_state(NAMESPACE, f"item:yt:{post['external_id']}")
-    return [registry.get_post(i)["canonical_url"] for i in (record or {}).get("origins", [])]
+    return [registry.get_post(i)["canonical_url"] for i in (record or {}).get("origins", [])
+            if i != post["id"]]      # a link Dan sent names itself
+
+
+def refusal(registry, post):
+    """Why a video is not read and will not be, or "" while it is read, waits or is unknown."""
+    record = registry.get_state(NAMESPACE, f"item:yt:{post['external_id']}")
+    if not record or record.get("state") != "dropped" or record["reason"] in _REVIVABLE:
+        return ""               # Dan's link brings a revivable one back on the next pass
+    return record["reason"]
 
 
 def closed(registry):
@@ -229,6 +242,21 @@ def _scan(registry, post, evidence, complete):
     return asked
 
 
+def _submitted(registry):
+    """Put each YouTube link Dan sent, and whose video is not read yet, into the queue."""
+    for post in _rows(registry,
+                      "SELECT p.* FROM post p WHERE p.platform = 'youtube' AND p.selected = 1"
+                      " AND EXISTS (SELECT 1 FROM post_evidence e WHERE e.post_id = p.id"
+                      "  AND e.bot_update_id IS NOT NULL AND e.bot_update_id NOT LIKE 'ref:%')"
+                      " ORDER BY p.id"):
+        key = f"item:yt:{post['external_id']}"
+        record = registry.get_state(NAMESPACE, key)
+        if not registry.current_evidence(post["id"]) and (
+                not record or post["id"] not in record["origins"]):
+            _note(registry, key, post["id"], video_id=post["external_id"],
+                  url=post["canonical_url"])
+
+
 # --- reading ----------------------------------------------------------------------------------
 
 def _match(registry, record, routes):
@@ -291,12 +319,17 @@ def _follow_channel(registry, clip, now):
             "post_url": PostKey("youtube", clip["video_id"]).canonical_url})
 
 
+def _sent(registry, post_id):
+    """Did Dan send this post's link to the bot himself?"""
+    return bool(_rows(registry, "SELECT 1 FROM post_evidence WHERE post_id = ? AND bot_update_id"
+                                " IS NOT NULL AND bot_update_id NOT LIKE 'ref:%'", post_id))
+
+
 def _source(registry, record, clip, now):
     """The video as a selected post with its text. Returns the post id."""
     key = PostKey("youtube", clip["video_id"])
     origin = registry.get_post(record["slots"][0])
-    submitted = _rows(registry, "SELECT 1 FROM post_evidence WHERE post_id = ? AND bot_update_id"
-                                " IS NOT NULL AND bot_update_id NOT LIKE 'ref:%'", origin["id"])
+    submitted = _sent(registry, origin["id"])
     # From a backlog post it is backlog too; from a link Dan sent, it is new.
     post_id = registry.upsert_post(
         key, seen_at=now if submitted else origin["selected_at"], selected=True,
@@ -306,7 +339,7 @@ def _source(registry, record, clip, now):
               "details": _blocks(clip["text"]), "caption": _description(clip["description"])}
     registry.add_evidence(post_id, {k: v for k, v in fields.items() if v},
                           bot_update_id=f"ref:{key.external_id}", seen_at=now)
-    # Or the bot would try it as a submitted link and report that it has no captions.
+    # Or a revision that read links in the bot would report that it has no captions.
     registry.set_state(_BOT, f"youtube:{key.external_id}", True)
     return post_id
 
@@ -413,9 +446,12 @@ def follow(registry, *, routes, now, max_scans, progress):
             error = error or raised
             _scan_failed(registry, evidence)
 
-    # One that ended a pass goes behind the others.
-    due = sorted(_due(registry, now),
-                 key=lambda found: bool(failures.get(registry, f"video:{found[0]}")))
+    _submitted(registry)
+    # One that ended a pass goes behind the others; then Dan's own links go first.
+    due = sorted(_due(registry, now), key=lambda found: (
+        bool(failures.get(registry, f"video:{found[0]}")),
+        not any(_sent(registry, i) for i in found[1]["origins"]
+                if registry.get_post(i)["platform"] == "youtube")))
     bar, searching = progress(len(due)), True
     for state_key, _ in due:
         record = registry.get_state(NAMESPACE, state_key)

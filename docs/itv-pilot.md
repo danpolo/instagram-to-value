@@ -27,7 +27,8 @@ check).
 5. Carries out Keep, Revert and stops.
 6. Answers each "change the plan" note with a revised card, or says why it cannot (see below).
 7. Reports requests that expired, and answers each **Ask again** tap (see below).
-8. Reads the videos that saved posts refer to (see Referenced videos).
+8. Reads the YouTube links you sent the bot and the videos that saved posts refer to (see Videos
+   you send and Referenced videos).
 9. Researches selected posts as QuotaPulse allows, 20 at most (`--max-posts`).
 10. Looks up at most 3 shortlisted repositories and asks about at most one new change at a time.
 
@@ -306,6 +307,18 @@ own session id as `session_id`, so that a session the pass also reads counts onc
 `startup_failure`, `breakage` or `scope_violation` with a short text to stop the trial. After the
 last comparable session the bot asks you to Keep or Revert, and the next pass carries it out.
 
+## Videos you send
+
+Send the bot one or more YouTube video links from your own chat; anyone else is ignored. It answers
+`Got it:` for each. The next pass reads each video once (captions only) and treats it as a saved post
+you picked: it is never backlog, and its result comes to you.
+
+- A video without usable captions gets one `Not evaluated:` answer with the reason.
+- The reading rules of referenced videos apply: 10 reads a day for both together, a failed read tried
+  again after 12 hours, five times in all, then the same one answer. Your links are read first. One
+  over the daily cap waits for a later pass, without a message; `status` shows it.
+- A link you send again is not read again. The cap of 3 videos per post does not apply to yours.
+
 ## Referenced videos
 
 A YouTube video that a saved post links, or names by title and speaker, becomes a post of its own.
@@ -364,8 +377,7 @@ restart.
 
 ## Not covered by the pilot
 
-- A YouTube link you send the bot yourself is not read (no post refers to it), and watchlist
-  posts are not processed.
+- Watchlist posts are not processed.
 - A note cannot change what is installed, only where it loads and how long the trial runs.
 - An expired request is not asked again unless you tap **Ask again**.
 - Collected sessions carry no metrics, so the check-in card shows no numbers from them.

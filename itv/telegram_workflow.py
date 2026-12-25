@@ -16,14 +16,13 @@ lane can queue one. Only Dan's chat and user are heard. Nothing is ever fetched 
 Intents this consumer reads or writes besides its own messages:
   listicle_picklist  in   {"post_id", "entity_ids"}            -> one button per entity
   audit_request      out  {"post_id", "entity_id"}             when Dan picks one
-  youtube_evidence   out  {"post_id", "video_id", "text"}      captions of a submitted video
-The pipeline says a post is resolved by calling `registry.set_disposition`.
+The pipeline says a post is resolved by calling `registry.set_disposition`. A submitted YouTube
+link is read by the pass (`itv.references`), never here.
 
 `manual_link_gap_hours` is how long a submitted link may wait for a report before Dan is told.
 `backlog_until` (optional) marks the backlog: a post first selected at or before it gets no result
 or pick list of its own, unless Dan submitted the link himself. Keep it set, or they become due.
 """
-import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -42,7 +41,8 @@ PICKS_PER_MESSAGE = 20
 _RESERVED = frozenset({"pick", "merge", "resend"})
 _USAGE = "Send an Instagram post/reel link or a YouTube video link."
 _META_GAP = "meta_evidence_missing"
-_YOUTUBE_GAP = "youtube_evidence_unavailable"
+# Recorded by a revision that read links in the bot; the pass reads them since.
+_OLD_YOUTUBE_GAP = "youtube_evidence_unavailable"
 
 logger = logging.getLogger("itv.telegram")
 
@@ -97,7 +97,7 @@ class Context:
 
 
 class Consumer:
-    def __init__(self, registry, *, chat_id, user_id, clock=None, youtube_acquire=None,
+    def __init__(self, registry, *, chat_id, user_id, clock=None,
                  manual_link_gap_hours=MANUAL_LINK_GAP_HOURS, backlog_until=None):
         if type(manual_link_gap_hours) not in (int, float) or not manual_link_gap_hours > 0:
             raise ValueError("manual_link_gap_hours must be a positive number")
@@ -106,7 +106,6 @@ class Consumer:
         self.registry = registry
         self.chat_id, self.user_id = str(chat_id), str(user_id)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
-        self.youtube_acquire = youtube_acquire
         self._handlers = {}
         self._paused_until = None
 
@@ -129,7 +128,6 @@ class Consumer:
                     await api.answer(*answer)
                 except Exception as exc:       # a toast; the decision is already stored
                     logger.warning("could not answer a callback: %s", type(exc).__name__)
-        await self._acquire_youtube()
         self.refresh()
         await self.dispatch(api)
 
@@ -280,37 +278,6 @@ class Consumer:
 
     # --- due messages ------------------------------------------------------------------------
 
-    async def _acquire_youtube(self):
-        """Exact-ID captions for submitted videos, through the one bounded path if there is one.
-        Each video is tried once; a crash before the outcome is stored tries it again."""
-        for post in self._rows(
-                "SELECT id, external_id, canonical_url FROM post"
-                " WHERE platform = 'youtube' AND selected = 1"):
-            video_id, state_key = post["external_id"], f"youtube:{post['external_id']}"
-            if self.registry.get_state(NAMESPACE, state_key):
-                continue
-            found = None
-            if self.youtube_acquire:
-                try:
-                    found = await asyncio.to_thread(self.youtube_acquire, video_id)
-                except Exception as exc:
-                    logger.warning("no captions for %s: %s", video_id, type(exc).__name__)
-            text = ((found or {}).get("text") or "").strip()
-            with self.registry.transaction():
-                self.registry.set_state(NAMESPACE, state_key, True)
-                if text and found.get("video_id") == video_id:
-                    self.registry.add_evidence(post["id"], {"video_id": video_id, "text": text},
-                                               bot_update_id=state_key, seen_at=self.clock())
-                    self.registry.add_intent(
-                        f"{state_key}:evidence", "youtube_evidence",
-                        {"post_id": post["id"], "video_id": video_id, "text": text})
-                else:
-                    self.registry.record_gap(Gap(_YOUTUBE_GAP, locator="bot"), post_id=post["id"])
-                    queue_message(
-                        self.registry, f"post:{post['id']}:gap",
-                        f"Gap: {post['canonical_url']}\nNo captions or audio could be read for "
-                        "this exact video, so it is not evaluated.")
-
     def _rows(self, sql, *params):
         with self.registry.transaction() as conn:
             return [dict(row) for row in conn.execute(sql, params)]
@@ -352,8 +319,16 @@ class Consumer:
                     and gap_notice not in ("pending:0", "done:1")):
                 queue_message(self.registry, f"post:{post_id}:followup",
                               f"Follow-up: {url}\nIt has now arrived in a report.")
-            if post["disposition"] and post_id not in closed and not self._is_backlog(post_id):
+            if post_id in closed or self._is_backlog(post_id):
+                continue
+            if post["disposition"]:
                 queue_message(self.registry, f"post:{post_id}:result", self._result_text(post))
+            elif post["platform"] == "youtube" and post["submitted"]:
+                if why := references.refusal(self.registry, post):
+                    said = (f"The video has {why}" if why.startswith("no usable text")
+                            else f"The video {why}")
+                    queue_message(self.registry, f"post:{post_id}:unread",
+                                  f"Not evaluated: {url}\n{said}.")
 
     def _is_backlog(self, post_id):
         """First selected by `backlog_until`, and never submitted by Dan himself."""
@@ -380,8 +355,8 @@ class Consumer:
                 status = (entity["audited"] or "not researched yet").replace("_", " ")
             lines.append(f"• {entity['display_name']}: {status}")
         for gap in self._rows(
-                "SELECT reason, detail FROM gap WHERE post_id = ? AND reason != ? ORDER BY id",
-                post["id"], _META_GAP):
+                "SELECT reason, detail FROM gap WHERE post_id = ? AND reason NOT IN (?, ?)"
+                " ORDER BY id", post["id"], _META_GAP, _OLD_YOUTUBE_GAP):
             detail = f" ({gap['detail']})" if gap["detail"] else ""
             lines.append(f"Unresolved: {gap['reason'].replace('_', ' ')}{detail}")
         return "\n".join(lines)
@@ -502,12 +477,10 @@ class Consumer:
 
 
 def build_consumer(registry, *, chat_id, user_id=None, callbacks=None, clock=None,
-                   youtube_acquire=None, manual_link_gap_hours=MANUAL_LINK_GAP_HOURS,
-                   backlog_until=None):
+                   manual_link_gap_hours=MANUAL_LINK_GAP_HOURS, backlog_until=None):
     """The consumer with other lanes' handlers attached. `callbacks` maps a prefix to a handler
     or a (handler, on_text) pair. In a private chat the user id equals the chat id."""
     consumer = Consumer(registry, chat_id=chat_id, user_id=user_id or chat_id, clock=clock,
-                        youtube_acquire=youtube_acquire,
                         manual_link_gap_hours=manual_link_gap_hours, backlog_until=backlog_until)
     for prefix, handler in (callbacks or {}).items():
         handler, on_text = handler if isinstance(handler, tuple) else (handler, None)

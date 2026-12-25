@@ -627,49 +627,16 @@ def test_approval_notes_arrive_only_as_a_reply_to_the_question(reg, clock, api):
 VIDEO = "dQw4w9WgXcQ"
 
 
-def test_youtube_without_a_caption_path_reports_the_gap(reg, clock, api):
+def test_a_youtube_link_is_only_acknowledged_by_the_bot(reg, clock, api):
     bot = consumer(reg, clock)
     api.message(f"https://youtu.be/{VIDEO}")
-    api.message(f"https://www.youtube.com/watch?v={VIDEO}")
+    api.message(f"https://www.youtube.com/shorts/{VIDEO}?si=x")
     poll(bot, api, times=2)
-    clock.advance(hours=25)
+    clock.advance(hours=40)
     poll(bot, api)
-    assert len(api.texts("Gap", VIDEO)) == 1
-    assert api.texts("Save it in Instagram") == []
-    assert reg.counts()["post"] == 1 and reg.counts()["gap"] == 1
-
-
-def test_youtube_uses_the_exact_video_id(reg, clock, api):
-    asked = []
-
-    def acquire(video_id):
-        asked.append(video_id)
-        return {"video_id": video_id, "text": "captions"}
-
-    bot = consumer(reg, clock, youtube_acquire=acquire)
-    api.message(f"https://www.youtube.com/shorts/{VIDEO}")
-    api.message(f"https://youtu.be/{VIDEO}?si=x")
-    poll(bot, api)
-    assert asked == [VIDEO]
-    [job] = reg.intents(kind="youtube_evidence")
-    assert job["payload"] == {"post_id": post_id_of(reg, VIDEO, "youtube"), "video_id": VIDEO,
-                              "text": "captions"}
-    assert api.texts("Gap") == []
-
-
-@pytest.mark.parametrize("outcome", [None, {"video_id": "AAAAAAAAAAA", "text": "wrong video"},
-                                     {"video_id": VIDEO, "text": " "}, RuntimeError("no captions")])
-def test_youtube_substitution_or_failure_is_a_gap(reg, clock, api, outcome):
-    def acquire(video_id):
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
-
-    bot = consumer(reg, clock, youtube_acquire=acquire)
-    api.message(f"https://youtu.be/{VIDEO}")
-    poll(bot, api)
-    assert reg.intents(kind="youtube_evidence") == []
-    assert len(api.texts("Gap", VIDEO)) == 1
+    watch = f"https://www.youtube.com/watch?v={VIDEO}"
+    assert [m["text"] for m in api.sent] == [f"Got it: {watch}", f"Already tracked: {watch}"]
+    assert reg.counts()["post"] == 1 and reg.counts()["gap"] == 0
 
 
 # --- the script's Bot adapter --------------------------------------------------------------------

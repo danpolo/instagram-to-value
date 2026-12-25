@@ -132,7 +132,7 @@ def follow_config(consumer, path, *, seen):
     consumer.refresh = reread
 
 
-def main(argv=None, *, callbacks=None, youtube_acquire=None):
+def main(argv=None, *, callbacks=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--db", default=str(DEFAULT_DB))
     parser.add_argument("--secrets", default=str(DEFAULT_SECRETS))
@@ -158,7 +158,7 @@ def main(argv=None, *, callbacks=None, youtube_acquire=None):
             consumer = build_consumer(
                 registry, chat_id=chat_id,
                 user_id=load_secret("TELEGRAM_ALLOWED_USER_ID", args.secrets),
-                callbacks=callbacks, youtube_acquire=youtube_acquire, **settings)
+                callbacks=callbacks, **settings)
             follow_config(consumer, config_path, seen=found)
             logger.info("itv_bot polling, db=%s", args.db)
             asyncio.run(serve(consumer, Bot(secrets["TELEGRAM_BOT_TOKEN"]), chat_id))
