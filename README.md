@@ -59,6 +59,10 @@ python -m pip install -r requirements.txt
 python -m pytest -q
 ```
 
+That command, with no paths, is the whole suite: it runs both `tests/` and `scripts/`, in three parallel
+workers. Add `-n 0` to run in one process. Tests skip the wait for the disk to confirm each write (see
+`conftest.py`); mark a test `durable` to keep it.
+
 For live integrations, place only the required values in `~/.config/instagram-to-value/secrets.env` (see `.env.example` for names). Instagram cookies are likewise read from `~/.config/instagram/cookies.txt`; neither location is part of the repository. Fetching also requires locally installed `yt-dlp`, `gallery-dl`, and `ffmpeg`; model-backed extraction needs its corresponding runtime and model files.
 
 ## Repository hygiene
