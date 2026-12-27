@@ -744,11 +744,14 @@ def status(registry):
         posts = [dict(row) for row in conn.execute(
             "SELECT * FROM post WHERE selected = 1 ORDER BY id")]
     chosen = decisions.decided(registry)
+    closed = references.closed(registry)
     for post in posts:
         if post["id"] in chosen:
             state = f"Dan decided: {chosen[post['id']]}"
         elif post["disposition"]:
             state = post["disposition"].replace("_", " ")
+        elif post["id"] in closed:
+            state = f"not evaluated: {references.SKIPPED}"
         elif registry.current_evidence(post["id"]):
             reason = registry.get_state(NAMESPACE, f"waiting:{post['id']}") or "the next pass"
             state = f"waiting: {reason}"

@@ -719,6 +719,19 @@ def _roll_back(ctx, record, plan):
     if plan.kind == "skill":
         names = {c.path.split("/")[3] for c in plan.changes
                  if c.path.startswith("~/agent-skills/skills/")}
+        guard = record.get("guard")
+        if guard is not None:
+            # An installer that died before listing its new links does not remove them. Remove
+            # only links that were not there before and point at this skill, now gone.
+            for tree in LINK_TREES:
+                for name in names:
+                    rel = f"{tree}/{name}"
+                    link = home / rel
+                    targets = {str(home / "agent-skills/skills" / name),
+                               str(home.resolve() / "agent-skills/skills" / name)}
+                    if (rel not in guard and link.is_symlink() and not link.exists()
+                            and os.readlink(link) in targets):
+                        link.unlink()
         wrong += [f"~/{tree}/{name} is still linked" for tree in LINK_TREES for name in names
                   if (home / tree / name).is_symlink() and not (home / tree / name).exists()]
     return wrong, differs

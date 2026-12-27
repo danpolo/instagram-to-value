@@ -305,8 +305,8 @@ def rule_change(*, target, addition, home=None, sources=(), risks=(), **meta):
         write_scope=(path, "Harness instruction files that sync.sh regenerates"
                            " (CLAUDE.md, GEMINI.md, AGENTS.md)"),
         privileges=("The ITV user's own files; no sudo",),
-        risks=("Every new agent session reads the changed rules",
-               "sync.sh also publishes any other pending edit of the canonical rules", *risks),
+        risks=(*risks, "Every new agent session reads the changed rules",
+               "sync.sh also publishes any other pending edit of the canonical rules"),
         **meta)
 
 
@@ -344,8 +344,8 @@ def skill_change(*, name, files, home=None, sources=(), risks=(), **meta):
                      "Skill links under ~/.claude, ~/.codex, ~/.agents and ~/.gemini,"
                      " ~/.codex/config.toml and ~/.local/state/agent-skills (install-skills.sh)"),
         privileges=("The ITV user's own files; no sudo",),
-        risks=("Agents can load the skill and follow it, including any script in it",
-               "install-skills.sh also brings every other managed skill link up to date", *risks),
+        risks=(*risks, "Agents can load the skill and follow it, including any script in it",
+               "install-skills.sh also brings every other managed skill link up to date"),
         **meta)
 
 
@@ -387,6 +387,6 @@ def plugin_install(*, plugin, repo, commit, marketplace, home=None, sources=(), 
                            ("claude", "plugin", "marketplace", "remove", name)),
         write_scope=("~/.claude/plugins/", "~/.claude/settings.json"),
         privileges=("The ITV user's own files; no sudo",),
-        risks=("The plugin's hooks, commands and MCP servers run with Claude Code's permissions",
-               f"Marketplace entry: {canonical_json(entry)}", *risks),
+        risks=(*risks, "The plugin's hooks, commands and MCP servers run with Claude Code's permissions",
+               f"Marketplace entry: {canonical_json(entry)}"),
         **meta)
