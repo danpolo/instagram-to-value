@@ -577,7 +577,8 @@ def test_the_bot_gets_every_callback_and_the_drive_settings(tmp_path, home, monk
                            "--secrets", str(pilot.secrets)]) == 0
 
     consumer = seen["consumer"]
-    assert set(consumer._handlers) == {approval.PREFIX, passive_trial.PREFIX}
+    assert set(consumer._handlers) == {approval.PREFIX, passive_trial.PREFIX,
+                                       workflow_change.PREFIX}
     assert consumer.gap_hours == 40 and consumer.backlog_until == "2026-12-15T07:00:00Z"
 
 

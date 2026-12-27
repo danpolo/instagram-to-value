@@ -97,6 +97,14 @@ to that message is a new note. A plugin reaches only Claude Code already.
 A trial of a skill limited to some harnesses counts sessions from those only, whether a pass
 collects them or you give them to `observe`. A stop signal from an excluded harness is ignored.
 
+## Retry restore
+
+An apply that fails or is interrupted is put back to how it was before. When that cannot be done,
+for example because a file was edited meanwhile, the message says what is in the way and what to
+do, with a **Retry restore** button. Only your chat is heard, and each press gives one try on the
+next pass, which checks the files again. What you changed elsewhere in the meantime is left alone
+and does not hold the restore back. No other change is applied until the restore succeeds.
+
 ## Expired requests
 
 A request not answered within 7 days grants nothing. The pass tells you, with an **Ask again**

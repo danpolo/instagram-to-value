@@ -1203,19 +1203,68 @@ def _ask(routes, entity, claims, setup, pages):
         raise _Deferred(str(error)) from None
 
 
+def is_sentence(text):
+    """Words that say something: not a heading, a badge, a link line, markup or a table row."""
+    text = text.strip()
+    return not text.startswith(("#", "[", "!", "<", "|", "`")) and len(
+        re.findall(r"[^\W\d_]{2,}", text)) >= 4
+
+
+def _without_code_blocks(text):
+    """Each fenced block becomes an empty line. One left open runs to the end of the page."""
+    kept, fence = [], None
+    for line in text.splitlines():
+        mark = line.strip()
+        if fence:
+            if mark == fence:
+                fence = None
+        elif mark.startswith(("```", "~~~")) and "`" not in mark[3:]:
+            fence = mark[:3]
+            kept.append("")
+        else:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def _sentences(text):
+    """The first sentence of each paragraph of prose on a page."""
+    text = _without_code_blocks(text)
+    for block in re.split(r"\n\s*\n", text):
+        lines = [line.strip() for line in block.splitlines()]
+        if any(re.fullmatch(r"=+|-+", line) for line in lines):
+            continue                        # an underlined heading
+        while lines and lines[0].startswith("#"):
+            lines.pop(0)
+        sentence = re.split(r"(?<=[.!?])\s", " ".join(lines).strip())[0]
+        if not re.match(r"[-*+>] |\d+\. ", sentence) and is_sentence(sentence):
+            yield sentence
+
+
 def _citations(answer, entity, context, pages, stamp):
     about = _words(f"{entity['display_name']} {context}")
     found = [c for c in (_quoted(q, pages, stamp) for q in answer["summary_quotes"])
              if c and len(about & _words(c["quote"])) >= 2]
-    if found:
-        return found[:3]
+    said = [c for c in found if is_sentence(c["quote"])]
+    if said:
+        return said[:3]
     name = squash_name(entity["display_name"])
+    prose = [s for _, text in pages for s in _sentences(text)]
+    for sentence in prose:
+        citation = name in squash_name(sentence) and _quoted(sentence, pages, stamp)
+        if citation:
+            return [citation]
+    # Only a heading or the like carries it: still evidence, but cite a sentence if there is one.
     for _, text in pages:
         for line in text.splitlines():
             citation = name in squash_name(line) and _quoted(line, pages, stamp)
             if citation:
+                found = found or [citation]
+                break
+    if found:
+        for sentence in prose:
+            if citation := _quoted(sentence, pages, stamp):
                 return [citation]
-    return []
+    return found[:3]
 
 
 def _checked_claims(answer, listed, claims, entity, pages, stamp):

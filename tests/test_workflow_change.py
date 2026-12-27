@@ -385,7 +385,7 @@ def test_nothing_stacks_on_an_unresolved_change(world, home):
     assert world.restore(outcome).state == "recovery_needed"
     second = world.approve(world.plugin())
     blocked = world.apply(second)
-    assert blocked.state == "paused" and "rule:diff-review" in blocked.reason
+    assert blocked.state == "paused" and plan.title in blocked.reason
 
 
 # --- interruption ----------------------------------------------------------------------------

@@ -386,7 +386,8 @@ def _card(registry, trial, *, early=False):
     no_smoke = ("not recorded yet" if trial["target_sessions"] < SMOKE_BELOW else "not required")
     lines = [f"ITV trial {heading}: {_line(plan.title)}",
              f"{len(counted)} of {trial['target_sessions']} comparable sessions observed;"
-             f" {other} were not comparable and {unknown} could not be classified.",
+             f" {other} {'was' if other == 1 else 'were'} not comparable and {unknown} could not"
+             " be classified.",
              f"Smoke check: passed ({_line(smoke['detail'])})" if smoke else
              f"Smoke check: {no_smoke}",
              "", "Evidence:", *_evidence(trial["start"]["baseline"], counted),

@@ -101,7 +101,7 @@ def _failed(found):
 
 def callbacks():
     """Every lane's Telegram buttons, for the single consumer."""
-    return {**approval.callbacks(), **passive_trial.callbacks()}
+    return {**approval.callbacks(), **passive_trial.callbacks(), **workflow_change.callbacks()}
 
 
 def _approvals(registry):
@@ -271,6 +271,11 @@ class Pass:
             return None
 
     # --- approved changes and trials ---------------------------------------------------------
+
+    def retry_restores(self):
+        """Before the applies: a change that is restored no longer holds the next one back."""
+        workflow_change.retry_restores(self.registry, home=self.home, run=self.command_run,
+                                       now=self.now())
 
     def apply_approved(self):
         for intent in self.registry.intents(kind=approval.APPROVED_KIND):
@@ -714,6 +719,7 @@ class Pass:
                 pass                         # reported by the intake step
         profile = []
         self.step("workflow profile", lambda: profile.append(self.profile()))
+        self.step("restore retries", self.retry_restores)
         self.step("approved changes", self.apply_approved)
         self.step("session records", self.collect_sessions)
         self.step("trials", self.process_trials)

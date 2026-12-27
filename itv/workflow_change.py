@@ -2,6 +2,7 @@
 
     apply_change(registry, plan_id, plan_hash)        # needs the persistent_apply grant
     restore(registry, effect_key, reason=...)         # the way back the same approval covered
+    retry_restores(registry)                          # after Dan's "Retry restore" tap
     run_isolated(registry, plan_id, plan_hash, isolation=Bubblewrap())   # privileged_eval grant
     trace(registry, effect_key)                       # approval -> changes -> verification
 
@@ -38,6 +39,7 @@ from itv.records import canonical_json, digest, utc_iso
 from itv.telegram_workflow import queue_message
 
 NAMESPACE = "workflow_change"
+PREFIX = "wfc"                                      # this lane's messages and buttons
 OWN_FILES = "The ITV user's own files; no sudo"    # the only privilege a recipe asks for
 APPLIED, RESTORED, RECOVERY = "applied", "restored", "recovery_needed"
 PAUSED, DEFERRED, BUSY, EVALUATED = "paused", "deferred", "busy", "evaluated"
@@ -224,6 +226,28 @@ def _strays(plan, before, after):
             continue
         stray.append(path)
     return stray
+
+
+def _note_strays(ctx, record, plan):
+    """Journal what is changed outside the scope right now. Returns the paths."""
+    if "guard" not in record:
+        return []
+    now = _marks(_snapshot(ctx.home))
+    record["strays"] = {path: now.get(path) for path in _strays(plan, record["guard"], now)}
+    return list(record["strays"])
+
+
+def _accept_later_changes(ctx, record, plan):
+    """Before another try: whatever changed outside the scope after the last one ended is not
+    this change's doing. What was found then and is still there goes on counting."""
+    if "guard" not in record or "strays" not in record:
+        return
+    now = _marks(_snapshot(ctx.home))
+    for path in _strays(plan, record["guard"], now):
+        if path not in record["strays"] or record["strays"][path] != now.get(path):
+            record["guard"].pop(path, None)
+            if path in now:
+                record["guard"][path] = now[path]
 
 
 def _marks(snapshot):
@@ -432,21 +456,55 @@ def _settle(ctx, effect_key, state):
         ctx.registry.settle_intent(key, state)
 
 
+def _title(plan_json):
+    """The change's name on one short line."""
+    text = " ".join(ChangePlan.from_json(plan_json).title.split())
+    return text if len(text) <= 200 else text[:199] + "…"
+
+
 def _notify(registry, effect_key, state, name, reason):
     """Tell Dan once per effect, state and reason."""
-    words = {APPLIED: "Applied", RESTORED: "Restored", RECOVERY: "Needs your recovery decision:",
+    words = {APPLIED: "Applied:", RESTORED: "Restored:", RECOVERY: "Needs your recovery decision:",
              PAUSED: "Not applied yet:", DEFERRED: "Not applied:"}
     text = f"{words[state]} {name}." + (f"\n{reason}" if reason else "")
-    queue_message(registry, f"wfc:{digest(effect_key + state + reason)[:24]}", text)
+    queue_message(registry, f"{PREFIX}:{digest(effect_key + state + reason)[:24]}", text)
+
+
+def _on_trial(registry, record):
+    """A trial has its own "Retry restore" button."""
+    with registry.transaction() as conn:
+        return bool(conn.execute("SELECT 1 FROM trial WHERE approval_id = ?",
+                                 (record["approval_id"],)).fetchone())
+
+
+def _offer(ctx, record):
+    """Say what is in the way of a restore and give Dan the button that tries it again."""
+    effect_key, cause = record["effect_key"], record.get("cause")
+    what, todo = record.get("blocked") or (
+        record.get("reason", ""), "Put the listed files back as they were before the change.")
+    text = "\n".join([
+        f"Needs your recovery decision: {_title(record['plan_json'])}.",
+        "It could not be put back as it was before, and no other change is applied until it is.",
+        *([f"Why it was being undone: {cause}."] if cause else []),
+        f"In the way: {what}",
+        f"What you can do: {todo} Then tap Retry restore."])
+    seen = f"{effect_key}offer{record.get('retries', 0)}"
+    queue_message(ctx.registry, f"{PREFIX}:{digest(seen)[:24]}", text,
+                  [[("Retry restore", f"{PREFIX}:{digest(effect_key)[:16]}:retry")]])
+    record["offered"] = True
+    ctx.save(record)
 
 
 def _finish(ctx, record, state, reason="", *, intent=None):
     if state in (APPLIED, RESTORED):
         record.pop("guard", None)       # only needed while the outcome is open
+        record.pop("strays", None)
     with ctx.registry.transaction():
         ctx.save(record, state, reason)
-        _notify(ctx.registry, record["effect_key"], state,
-                f"{record['plan_id']} v{record['version']}", reason)
+        if state == RECOVERY and not _on_trial(ctx.registry, record):
+            _offer(ctx, record)
+        else:
+            _notify(ctx.registry, record["effect_key"], state, _title(record["plan_json"]), reason)
     if intent:
         _settle(ctx, record["effect_key"], intent)
     return Outcome(state, reason, record)
@@ -516,7 +574,7 @@ def _unmet(ctx, plan, effect_key):
     """Why the plan cannot be applied as approved right now, or ""."""
     for other in _records(ctx.registry):
         if other["effect_key"] != effect_key and other["state"] in _UNRESOLVED:
-            return f"an earlier change of {other['plan_id']} is unresolved"
+            return f"an earlier change is unresolved: {_title(other['plan_json'])}"
     try:
         moved = drifted(plan, home=ctx.home)
         traces = _plugin_traces(ctx.home, plan)
@@ -562,7 +620,7 @@ def _start(ctx, grant):
     if not why:
         state, why = PAUSED, _unmet(ctx, plan, effect_key)
     if why:
-        _notify(ctx.registry, effect_key, state, f"{grant.plan_id} v{grant.version}", why)
+        _notify(ctx.registry, effect_key, state, _title(plan.to_json()), why)
         return Outcome(state, why)
     if (trace(ctx.registry, effect_key) or {}).get("state") == _PREPARED:
         _settle(ctx, effect_key, "pending")     # it died between the claim and the first write
@@ -633,6 +691,51 @@ def restore(registry, effect_key, *, reason, home=None, run=None, backup_root=No
         return _restore(ctx, record, ChangePlan.from_json(record["plan_json"]), reason)
 
 
+def retry_restores(registry, *, home=None, run=None, backup_root=None, now=None):
+    """Try again, once per tap, each apply that could not be undone. One whose notice had no
+    button yet gets it."""
+    ctx = _context(registry, home, run, backup_root, now)
+    with _exclusive(ctx.backups) as held:
+        if not held:
+            return
+        for record in _records(registry):
+            if (record.get("scope") != APPLY or record["state"] != RECOVERY
+                    or _on_trial(registry, record)):
+                continue
+            asked = f"retry:{record['effect_key']}"
+            if registry.get_state(NAMESPACE, asked):
+                record["retries"] = record.get("retries", 0) + 1
+                with registry.transaction():
+                    registry.set_state(NAMESPACE, asked, None)
+                    ctx.save(record)
+                plan = ChangePlan.from_json(record["plan_json"])
+                _accept_later_changes(ctx, record, plan)
+                _restore(ctx, record, plan, record.get("cause") or record.get("reason", ""))
+            elif not record.get("offered"):
+                with registry.transaction():
+                    _offer(ctx, record)
+
+
+def _on_tap(rest, ctx):
+    token, _, action = rest.partition(":")
+    record = next((r for r in _records(ctx.registry)
+                   if digest(r["effect_key"])[:16] == token), None)
+    if not record or action != "retry":
+        return "Unknown change. Nothing changed."
+    if record["state"] != RECOVERY:
+        return f"This change is {record['state'].replace('_', ' ')}. Nothing changed."
+    asked = f"retry:{record['effect_key']}"
+    if ctx.registry.get_state(NAMESPACE, asked):
+        return "Already asked. Nothing changed."
+    ctx.registry.set_state(NAMESPACE, asked, True)
+    return "Trying the restore again"
+
+
+def callbacks():
+    """For `build_consumer(..., callbacks=...)` or `itv_bot.main(callbacks=...)`."""
+    return {PREFIX: _on_tap}
+
+
 def _conflicts(ctx, record, plan):
     """Later edits a rollback would destroy. Each target must hold what was applied or what was
     there before (a part-done apply or restore leaves a mix of both)."""
@@ -648,22 +751,35 @@ def _conflicts(ctx, record, plan):
 
 def _restore(ctx, record, plan, reason):
     intent = "failed"       # ignored when the apply had already finished
+    record.setdefault("cause", reason)
     try:
+        _note_strays(ctx, record, plan)
         conflicts = _conflicts(ctx, record, plan)
         if conflicts:
             why = f"{reason}. Nothing was restored; edited or used since: {', '.join(conflicts)}"
+            record["blocked"] = [
+                "edited or used since the change, so nothing was touched: "
+                f"{', '.join(conflicts)}",
+                "Keep a copy of your edit, then take it out of these (a file the change created "
+                "can be deleted; a plugin listed here can be uninstalled)."]
             return _finish(ctx, record, RECOVERY, why, intent="uncertain")
         ctx.save(record, _RESTORING, reason)
         wrong, differs = _roll_back(ctx, record, plan)
     except Exception as exc:
         why = f"{reason}. The restore failed: {type(exc).__name__}: {exc}"
+        record["blocked"] = [f"the restore itself failed: {type(exc).__name__}: {exc}",
+                             "Fix that cause."]
         return _finish(ctx, record, RECOVERY, why, intent="uncertain")
     record["differs"] = differs
-    stray = _strays(plan, record["guard"], _marks(_snapshot(ctx.home))) if "guard" in record else []
+    stray = _note_strays(ctx, record, plan)
     if stray:
         wrong.append(f"also changed outside the scope, left as found: {', '.join(stray)}")
     if wrong:
         why = f"{reason}. Not back to before: {'; '.join(wrong)}"
+        record["blocked"] = [
+            f"not as before: {'; '.join(wrong)}",
+            "Put the named files back as they were, and remove any link, plugin or marketplace "
+            "listed. If a command is listed, run it by hand to see why it fails."]
         return _finish(ctx, record, RECOVERY, why, intent="uncertain")
     reason = record["reason"]
     if differs:

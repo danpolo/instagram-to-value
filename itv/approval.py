@@ -136,7 +136,10 @@ def render_card(plan, version, scope, expires_at):
     if total > MAX_PARTS:
         raise PlanError(f"the change needs {total} messages; more than {MAX_PARTS} is not"
                         " reviewable")
-    return ["\n".join([f"ITV approval · {_LABELS[scope]} · part {n}/{total}", *body,
+    name = _one_line(plan.title)        # later parts hold the buttons, so they name it too
+    name = name if len(name) <= 100 else name[:99] + "…"
+    return ["\n".join([f"ITV approval · {_LABELS[scope]} · part {n}/{total}"
+                       + (f" · {name}" if n > 1 else ""), *body,
                        f"(end of part {n}/{total})"])
             for n, body in enumerate(bodies, 1)]
 

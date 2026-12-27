@@ -34,7 +34,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 
 from itv import approval, change_plan
-from itv.audit import MATCHED_BY_NAME, latest_audit, links_repository
+from itv.audit import MATCHED_BY_NAME, is_sentence, latest_audit, links_repository
 from itv.change_plan import PlanError, Source, Trial, Verified
 from itv.passive_trial import default_sessions
 from itv.records import Lifecycle, digest, identity_key, squash_name, utc_iso
@@ -286,9 +286,10 @@ def _describe(audit):
         if found["url"].endswith("/README.md"):
             sources.append(Source(found["url"], found["sha256"], found["fetched_at"][:10]))
     quantitative = any(re.search(r"\d", f"{c['text']} {c['metric']}") for c in claims)
+    said = next((q for q in quotes if is_sentence(q)), None)
     return {
-        "benefit": (f"Upstream says: {quotes[0]}" if quotes and quotes[0]
-                    else "Shortlisted by the audit: fits the current setup"),
+        "benefit": (f"Upstream says: {said}" if said else
+                    "No benefit is stated; the audit shortlisted it as fitting the current setup"),
         "alternatives": (*filter(None, alternatives), "Keep the current setup"),
         "sources": tuple(sources),
         "trial": Trial(default_sessions(quantitative=quantitative), (
