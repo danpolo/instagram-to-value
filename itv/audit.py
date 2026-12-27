@@ -28,10 +28,12 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
-from itv.records import (EntityType, Lifecycle, Stance, canonical_json, digest, identity_key,
-                         is_code_host, squash_name, utc_iso)
+from itv.pointers import (_OWNER_REPO, _PROSE_PAIRS, _REPO_CUE, _URL, labels_link,
+                          near_repo_cue)
+from itv.records import (EntityType, Lifecycle, Stance, _RESERVED_OWNERS, canonical_json, digest,
+                         identity_key, is_code_host, squash_name, utc_iso)
 from itv.routes import RouteDeferred, UnsafeURL
 from itv import decisions, failures, workflow_profile as wp
 
@@ -92,9 +94,44 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:\s?(?:%|x\b|k\b))?")
 _WORD = re.compile(r"[a-z][a-z0-9-]{3,}")
 _STOPWORDS = frozenset("that this with from your they their them into than then will have been "
                        "also using used uses more less when what which over".split())
+_TOPIC_STOP = _STOPWORDS | frozenset("""
+about after again animated another author before being below between build builds built called
+carousel change check click code coding command commands comment comments config content could
+create creates creator days demo demonstrates developer developers docs does done down each else
+empty every explainer fast files find finds first follow free full gets give gives github good
+guide guides help helps here highlight highlights how install instructions instagram just keep
+keeps know last latest learn life like line lines link links list local look looks made make makes
+many markdown media most much need needs newly next none now open opens open-source other others
+output page pages part people plugin plugins popular post posts project projects promotes quick
+read reads real repo repos repository repositories right rule rules running runs same save saved
+saves says screenshot see seen setup should show shows simple since site sites skill skills small
+some source star stars start still such summary sure system take takes task tasks tell tells there
+these they thing things those through time today tool tools turn turns under until updates useful
+user users very video view views want way week well were where while who work working works world
+would write writes year years
+""".split())
+_PACK_SUFFIXES = ("plugins", "plugin", "skills", "skill", "mcp", "cli", "tool")
+_DERIVATIVE_SUFFIXES = ("tutorial", "tutorials", "guide", "guides", "docs", "doc", "awesome",
+                        "examples", "example", "demo", "course", "cheatsheet", "notes")
+_MAX_REPO_CANDIDATES = 5
+_MAX_REGISTRY_LOOKUPS = 2
+_MAX_OWNER_DISCOVERED = 3
+_README_SCAN = 30_000
 _REPO_NAME = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
+_EXPLICIT_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*")
 _HIDDEN_OPEN = re.compile(r"<(script|style)\b", re.I)
 _HIDDEN_CLOSE = {name: re.compile(f"</{name}>", re.I) for name in ("script", "style")}
+_HTML_HEADING = re.compile(r"<h([1-4])\b[^>]{0,500}>((?:(?!<h[1-4]\b).){0,500}?)</h\1>", re.I | re.S)
+_IMG_ALT = re.compile(r"<img\b[^>]*>", re.I)
+_ALT_ATTR = re.compile(r"""\balt\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+_SRC_ATTR = re.compile(r"""\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+_OWNER_HREF = re.compile(r"""href\s*=\s*["'](?:https?://github\.com)?/([^/"'?#]+)/([^/"'?#]+)""",
+                         re.I)
+_SKIP_REPO_SEGS = frozenset({"followers", "following", "repositories", "projects", "packages",
+                             "stars", "tab", "orgs", "sponsors", "issues", "pulls", "discussions"})
+_NOT_SELF = re.compile(
+    r"\b(?:alternative to|inspired by|fork of|replacement for|clone of|port of|wrapper for"
+    r"|unofficial)\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -140,6 +177,11 @@ def latest_audit(registry, entity_id, *, researched=None):
 
 def _words(text):
     return set(_WORD.findall(text.lower())) - _STOPWORDS
+
+
+def _topic_words(text):
+    """The words that say what a text is about, singular and plural alike."""
+    return {word.rstrip("s") for word in set(_WORD.findall(text.lower())) - _TOPIC_STOP}
 
 
 def _flat(text):
@@ -360,7 +402,8 @@ class _Web:
         except RouteDeferred as error:
             raise _Deferred(str(error)) from None
 
-    def fetch(self, url):
+    def _get(self, url, *, raw=False):
+        """(text, source record) of a page, or _Missing, or _Deferred for a passing failure."""
         try:
             page = self.routes.fetch(url)
         except UnsafeURL:
@@ -370,10 +413,14 @@ class _Web:
                 raise _Missing(url) from None
             raise _Deferred(str(error)) from None
         text = page["text"][:MAX_PAGE_CHARS]
-        if page.get("content_type") == "text/html":
+        if not raw and page.get("content_type") == "text/html":
             text = _visible_text(text)
-        self.sources.append({"url": url, "fetched_at": self.stamp, "route": page["route"],
-                             "sha256": digest(page["text"])})
+        return text, {"url": url, "fetched_at": self.stamp, "route": page["route"],
+                      "sha256": digest(page["text"])}
+
+    def fetch(self, url):
+        text, source = self._get(url)
+        self.sources.append(source)
         return text
 
     def optional(self, url, unchecked, what):
@@ -388,19 +435,42 @@ class _Web:
             unchecked.append(what)
             return None
 
+    def peek(self, url, *, raw=False, needed=False):
+        """(text, source) without recording the source, or None. A passing failure of a `needed`
+        page defers: without it a wrong candidate could look like the only one."""
+        try:
+            return self._get(url, raw=raw)
+        except _Missing:
+            return None
+        except _Deferred as error:
+            if needed or "cap:" in str(error):
+                raise
+            return None
+
+    def record(self, *sources):
+        """Append unique non-None source records to `self.sources`."""
+        seen = {s["url"] for s in self.sources}
+        for source in sources:
+            if source and source["url"] not in seen:
+                self.sources.append(source)
+                seen.add(source["url"])
+
     def repository(self, owner_repo):
         """GitHub's metadata for `owner/repo`, following a rename."""
-        text = self.fetch(f"https://api.github.com/repos/{owner_repo}")
-        try:
-            data = json.loads(text)
-            full_name = data["full_name"]
-            if not _REPO_NAME.fullmatch(full_name):
-                raise ValueError(full_name)
-        except (ValueError, TypeError, KeyError):
-            if "Not Found" in text:
-                raise _Missing(owner_repo) from None
-            raise _Deferred(f"unreadable metadata for {owner_repo}") from None
-        return data
+        return _metadata(owner_repo, self.fetch(f"https://api.github.com/repos/{owner_repo}"))
+
+
+def _metadata(owner_repo, text):
+    try:
+        data = json.loads(text)
+        full_name = data["full_name"]
+        if not _REPO_NAME.fullmatch(full_name):
+            raise ValueError(full_name)
+    except (ValueError, TypeError, KeyError):
+        if "Not Found" in text:
+            raise _Missing(owner_repo) from None
+        raise _Deferred(f"unreadable metadata for {owner_repo}") from None
+    return data
 
 
 def _context(registry, entity_id):
@@ -442,6 +512,341 @@ def _from_repository(data, asked, **kw):
     return _identity("verified", repo_url=url, meta={**data, "asked": asked}, **kw)
 
 
+def _one_sided_suffix(a, b):
+    """True if one squashed name equals the other plus a single packaging suffix (stem >= 4)."""
+    for stem, full in ((a, b), (b, a)):
+        if len(stem) >= 4 and any(full == stem + s for s in _PACK_SUFFIXES):
+            return True
+    return False
+
+
+def _org_matches(owner_sq, target_sq):
+    if not owner_sq or not target_sq:
+        return False
+    if owner_sq == target_sq:
+        return True
+    return len(target_sq) >= 4 and owner_sq.rstrip("s") == target_sq.rstrip("s")
+
+
+def _owner_and_repo_match(name, owner_sq, repo_sq):
+    squashed = squash_name(name)
+    if owner_sq + repo_sq == squashed:
+        return True
+    if len(owner_sq) >= 4 and owner_sq.rstrip("s") + repo_sq == squashed:
+        return True
+    by = re.fullmatch(r"(.+?)\s+by\s+(.+)", name.strip(), re.I)
+    if by:
+        tool_sq, owner_part_sq = squash_name(by.group(1)), squash_name(by.group(2))
+        if _org_matches(owner_sq, owner_part_sq) and (
+                repo_sq == tool_sq or _one_sided_suffix(tool_sq, repo_sq)):
+            return True
+    parts = name.split()
+    if len(parts) >= 2:
+        first_sq, rest_sq = squash_name(parts[0]), squash_name(" ".join(parts[1:]))
+        if len(first_sq) >= 4 and _org_matches(owner_sq, first_sq) and (
+                repo_sq == rest_sq or _one_sided_suffix(rest_sq, repo_sq)):
+            return True
+    return False
+
+
+def _explicit_owner_repo(name, context):
+    raw = name.strip()
+    if not _EXPLICIT_REPO.fullmatch(raw) or raw.lower() in _PROSE_PAIRS:
+        return False
+    owner, repo = raw.split("/", 1)
+    if not (re.search("[A-Za-z]", owner) and re.search("[A-Za-z]", repo)):
+        return False
+    if owner.isupper() and repo.isupper() and len(owner) <= 3 and len(repo) <= 3:
+        return False
+    return bool(_REPO_CUE.search(context))
+
+
+def _context_link(name, context, *, tool):
+    """Unique bound URL from post text, or None."""
+    squashed = squash_name(name)
+    bound = {}
+
+    def consider(start, url):
+        if "…" in url or url.endswith("..."):
+            return
+        url = url.rstrip(".,;:!?")
+        if not url.lower().startswith("http"):
+            url = "https://" + url
+        key = identity_key(url)
+        if not key:
+            return
+        name_match = False
+        if tool and is_code_host(url):
+            segs = [s for s in key.split("/") if s]
+            if len(segs) >= 3:
+                owner_sq, repo_sq = squash_name(segs[-2]), squash_name(segs[-1])
+                name_match = (repo_sq == squashed or _owner_and_repo_match(name, owner_sq, repo_sq))
+        if name_match or labels_link(name, context, start):
+            bound.setdefault(key, url)
+
+    for match in _URL.finditer(context):
+        consider(match.start(), match.group())
+    for match in _OWNER_REPO.finditer(context):
+        owner, repo = match.groups()
+        if (match.group().lower() in _PROSE_PAIRS
+                or not near_repo_cue(context, match)
+                or not all(re.search("[A-Za-z]", part) for part in (owner, repo))):
+            continue
+        consider(match.start(), f"https://github.com/{owner}/{repo}")
+    return next(iter(bound.values())) if len(bound) == 1 else None
+
+
+def _without_comments(text):
+    kept, at = [], 0
+    while (opened := text.find("<!--", at)) >= 0 and (closed := text.find("-->", opened)) >= 0:
+        kept += text[at:opened], " "
+        at = closed + 3
+    return "".join(kept) + text[at:]
+
+
+def _extract_headings(text):
+    """Structured (level, cleaned_text) headings and hero image alt texts from README markdown/HTML."""
+    sample = _without_comments(text[:_README_SCAN])
+    out = []
+    for match in _HTML_HEADING.finditer(sample):
+        level = int(match.group(1))
+        inner = html.unescape(re.sub(r"<[^>]+>", " ", match.group(2)))
+        out.append((level, _flat(inner)))
+    lines = sample.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(r"^(#{1,4})\s+(.+?)\s*#*$", line.strip())
+        if m:
+            out.append((len(m.group(1)), _flat(re.sub(r"<[^>]+>", " ", m.group(2)))))
+        elif i > 0 and re.fullmatch(r"={3,}|-{3,}", line.strip()) and lines[i - 1].strip():
+            prev = _flat(re.sub(r"<[^>]+>", " ", lines[i - 1]))
+            out.append((1 if line.strip().startswith("=") else 2, prev))
+    for match in _IMG_ALT.finditer(sample[:1_000]):
+        tag = match.group(0)
+        src_m = _SRC_ATTR.search(tag)
+        src = (src_m.group(1) or src_m.group(2)) if src_m else ""
+        if "shields.io" in src.lower() or "badge" in src.lower():
+            continue
+        alt_m = _ALT_ATTR.search(tag)
+        if alt_m:
+            alt = _flat(alt_m.group(1) if alt_m.group(1) is not None else alt_m.group(2))
+            if alt:
+                out.append((1, alt))
+    return out
+
+
+def _strip_heading_prefix(heading):
+    return re.sub(r"^[^\w]+", "", heading).strip()
+
+
+def _is_not_self(name, text):
+    if _NOT_SELF.search(text):
+        return True
+    if re.search(rf"\b{re.escape(name)}-like\b", text, re.I):
+        return True
+    return bool(re.search(rf"\bfor\s+{re.escape(name)}\b", text, re.I))
+
+
+def _heading_matches_name(name, heading):
+    clean = _strip_heading_prefix(heading)
+    if not clean or _is_not_self(name, clean):
+        return False
+    squashed = squash_name(name)
+    if squash_name(clean) == squashed:
+        return True
+    words = name.split()
+    pattern = r"[\s\-_]+".join(map(re.escape, words))
+    if words[-1].lower() == "mcp":
+        pattern += r"(?:[\s-]+server)?"
+    return bool(re.match(rf"{pattern}(?:\s*$|\s*[:—–|.,!]|\s+-\s+|\s+is\b)", clean, re.I))
+
+
+def _is_derivative_repo(name, repo):
+    """True when `repo` carries a tutorial/docs/awesome suffix that `name` does not."""
+    if squash_name(repo) == squash_name(name):
+        return False
+    parts = re.split(r"[\s\-_]+", repo.lower())
+    name_parts = set(re.split(r"[\s\-_]+", name.lower()))
+    return len(parts) >= 2 and parts[-1] in _DERIVATIVE_SUFFIXES and parts[-1] not in name_parts
+
+
+def _readme_signals(name, readme, description, context):
+    """(titled with the name, mentions it, shares a subject with the post, a section is
+    about it)."""
+    squashed = squash_name(name)
+    top = readme[:_README_SCAN]
+    headings = _extract_headings(readme)
+    top_headings = [h for lvl, h in headings if lvl == 1][:6]
+    readme_title = any(_heading_matches_name(name, h) for h in top_headings)
+    if not readme_title and description:
+        clean_desc = _strip_heading_prefix(description)
+        words = name.split()
+        pat = r"[\s\-_]+".join(map(re.escape, words))
+        if (re.match(rf"{pat}(?:\s*\([^)]*\))?(?:\s*[:—–\-]|\s+is\s+)", clean_desc, re.I)
+                and not _is_not_self(name, clean_desc)):
+            readme_title = True
+
+    top_clean = _NOT_SELF.sub(" ", top)
+    core_words = [w for w in re.findall(r"[a-z0-9]+", name.lower())
+                  if w not in _STOPWORDS and len(w) >= 2]
+    readme_mentions = bool(readme) and (
+        (_says(name, top_clean) and not re.search(rf"\b{re.escape(name)}-like\b", top, re.I))
+        or (len(squashed) >= 4 and squashed in squash_name(top_clean)
+            and not re.search(rf"\b{re.escape(name)}-like\b", top, re.I))
+        or (len(core_words) >= 2 and all(_says(w, top_clean) for w in core_words)))
+
+    post_words = _topic_words(context) - _topic_words(name)
+    doc_words = _topic_words(f"{description}\n{readme[:_README_SCAN]}")
+    overlap = post_words & doc_words
+
+    words = name.split()
+    sec_pat = r"[\s\-_]+".join(map(re.escape, words))
+    readme_section_match = (
+        len(overlap) >= 2
+        and any(
+            not _is_not_self(name, h)
+            and re.match(rf"{sec_pat}(?:\s*[—–:]|\s+-\s)", _strip_heading_prefix(h), re.I)
+            for _, h in headings))
+    fits = not post_words or bool(overlap)
+    return readme_title, readme_mentions, fits, readme_section_match
+
+
+def _extract_repo_url(raw):
+    if not isinstance(raw, str):
+        return None
+    url = raw.strip()
+    url = re.sub(r"^git\+", "", url, flags=re.I)
+    if url.startswith("git://"):
+        url = "https://" + url[6:]
+    elif url.startswith("ssh://git@"):
+        url = "https://" + url[10:]
+    elif re.match(r"^git@([^:]+):", url):
+        url = re.sub(r"^git@([^:]+):", r"https://\1/", url)
+    url = url.removesuffix(".git")
+    key = identity_key(url)
+    return f"https://{key}" if key and is_code_host(url) else None
+
+
+def _pkg_name_matches(pkg, squashed, bins=()):
+    def ok(val):
+        sq = squash_name(str(val or ""))
+        return bool(sq) and (sq == squashed or _one_sided_suffix(squashed, sq))
+
+    raw = str(pkg or "")
+    candidates = [raw, raw.split("/")[-1]]
+    if isinstance(bins, dict):
+        candidates += list(bins.keys())
+    elif isinstance(bins, str):
+        candidates.append(bins)
+    return any(ok(c) for c in candidates)
+
+
+def _registry_repo(web, url, squashed):
+    """(repo_url, registry_source) from a package registry search hit, or None."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").removeprefix("www.").lower()
+    path = parts.path.strip("/")
+    if host == "pkg.go.dev":
+        target = _extract_repo_url(f"https://{path}")
+        if not target:
+            return None
+        segs = [s for s in identity_key(target).split("/") if s]
+        if len(segs) >= 3 and (squash_name(segs[-1]) == squashed
+                               or _one_sided_suffix(squashed, squash_name(segs[-1]))):
+            return target, None
+        return None
+    if host == "npmjs.com" and path.startswith("package/"):
+        pkg = path[len("package/"):]
+        found = web.peek(f"https://registry.npmjs.org/{pkg}/latest")
+        if not found:
+            return None
+        text, source = found
+        try:
+            data = json.loads(text)
+            if not _pkg_name_matches(data.get("name") or pkg, squashed, data.get("bin") or ()):
+                return None
+            repo = data.get("repository")
+            repo_str = repo.get("url") if isinstance(repo, dict) else repo
+            target = _extract_repo_url(repo_str) or _extract_repo_url(data.get("homepage"))
+        except (ValueError, TypeError, AttributeError):
+            return None
+        return (target, source) if target else None
+    if host == "pypi.org" and path.startswith("project/"):
+        pkg = path[len("project/"):].split("/")[0]
+        found = web.peek(f"https://pypi.org/pypi/{quote(pkg)}/json")
+        if not found:
+            return None
+        text, source = found
+        try:
+            info = json.loads(text)["info"]
+            if not _pkg_name_matches(info.get("name") or pkg, squashed):
+                return None
+            urls = info.get("project_urls") or {}
+            ranked = sorted(urls.items(), key=lambda kv: (
+                0 if any(k in kv[0].lower() for k in ("source", "repo", "github", "code"))
+                else 1 if "home" in kv[0].lower() else 2))
+            target = next((u for u in (_extract_repo_url(v) for _, v in ranked) if u), None)
+            target = target or _extract_repo_url(info.get("home_page"))
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return None
+        return (target, source) if target else None
+    if host == "crates.io" and path.startswith("crates/"):
+        pkg = path[len("crates/"):].split("/")[0]
+        found = web.peek(f"https://crates.io/api/v1/crates/{quote(pkg)}")
+        if not found:
+            return None
+        text, source = found
+        try:
+            crate = json.loads(text)["crate"]
+            if not _pkg_name_matches(crate.get("name") or pkg, squashed):
+                return None
+            target = (_extract_repo_url(crate.get("repository"))
+                      or _extract_repo_url(crate.get("homepage")))
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return None
+        return (target, source) if target else None
+    if host == "rubygems.org" and path.startswith("gems/"):
+        pkg = path[len("gems/"):].split("/")[0]
+        found = web.peek(f"https://rubygems.org/api/v1/gems/{quote(pkg)}.json")
+        if not found:
+            return None
+        text, source = found
+        try:
+            data = json.loads(text)
+            if not _pkg_name_matches(data.get("name") or pkg, squashed):
+                return None
+            target = (_extract_repo_url(data.get("source_code_uri"))
+                      or _extract_repo_url(data.get("homepage_uri")))
+        except (ValueError, TypeError, AttributeError):
+            return None
+        return (target, source) if target else None
+    return None
+
+
+def _owner_page_repos(web, owner, owner_url, name, squashed):
+    """(repo_urls, owner_source) discovered on a GitHub owner page for `name`."""
+    found = web.peek(owner_url, raw=True)
+    if not found:
+        return [], None
+    text, source = found
+    repos = []
+    seen = set()
+    for match in _OWNER_HREF.finditer(text):
+        m_owner, m_repo = match.group(1), match.group(2).removesuffix(".git")
+        if m_owner.lower() != owner.lower() or m_repo.lower() in _SKIP_REPO_SEGS:
+            continue
+        key = f"github.com/{m_owner.lower()}/{m_repo.lower()}"
+        if key in seen:
+            continue
+        owner_sq, repo_sq = squash_name(m_owner), squash_name(m_repo)
+        if (repo_sq == squashed or _owner_and_repo_match(name, owner_sq, repo_sq)
+                or _one_sided_suffix(squashed, repo_sq)):
+            seen.add(key)
+            repos.append(f"https://github.com/{m_owner}/{m_repo}")
+            if len(repos) >= _MAX_OWNER_DISCOVERED:
+                break
+    return repos, source
+
+
 def _identify(web, entity, context):
     name, squashed = entity["display_name"], squash_name(entity["display_name"])
     tool = entity["type"] == EntityType.TOOL
@@ -454,43 +859,226 @@ def _identify(web, entity, context):
         except _Missing:
             return _identity("unresolved", reason=f"upstream not found: {written}")
 
+    # Layer 1: direct post evidence (0 searches, by_name=False).
+    if tool and _explicit_owner_repo(name, context):
+        try:
+            raw = name.strip()
+            return _from_repository(web.repository(raw), f"https://github.com/{raw}", by_name=False)
+        except _Missing:
+            pass
+    linked = _context_link(name, context, tool=tool)
+    if linked:
+        try:
+            if _github_path(linked):
+                return _from_repository(web.repository(_github_path(linked)), linked, by_name=False)
+            return _page_identity(web, linked, code=is_code_host(linked), by_name=False)
+        except _Missing:
+            pass
+
     results = web.search(f"{name} github" if tool else f"{name} official documentation")
-    urls = [r["url"] for r in results if identity_key(r["url"])]
+    urls = [r["url"] for r in results if identity_key(r["url"]) or (
+        is_code_host(r["url"]) and len([s for s in urlsplit(r["url"]).path.split("/") if s]) == 1)]
+
+    # Layer 2A: non-tool vendor documentation (1 search).
     if not tool:
-        hosts = {h for vendor, found in _VENDOR_DOCS.items() if _says(vendor, context)
-                 for h in found}
+        matched_vendors = {vendor for vendor in _VENDOR_DOCS if _says(vendor, context)}
+        hosts = {h for vendor in matched_vendors for h in _VENDOR_DOCS[vendor]}
+        ctx_words = _topic_words(context) - _topic_words(name) - matched_vendors
+        core_words = [w for w in _WORD.findall(name.lower()) if w not in _STOPWORDS]
         for url in urls:
-            if urlsplit(url).hostname in hosts:
-                try:
-                    return _page_identity(web, url, by_name=True)
-                except _Missing:
+            parts = urlsplit(url)
+            if parts.hostname not in hosts:
+                continue
+            found = web.peek(url, needed=True)
+            if not found:
+                continue
+            text, source = found
+            mentions = _says(name, text) or (
+                bool(core_words) and all(_says(w, text) for w in core_words))
+            if not mentions:
+                continue
+            if ctx_words:
+                path_hit = squashed and squashed in squash_name(parts.path)
+                head_hit = any(_heading_matches_name(name, h) for lvl, h in _extract_headings(text)
+                               if lvl <= 2)
+                if not (path_hit or head_hit) and len(ctx_words & _topic_words(text)) < min(
+                        2, len(ctx_words)):
                     continue
+            web.record(source)
+            return _identity("verified", meta={"page": (url, text)}, by_name=True,
+                             homepage_url=url)
         return _identity("unresolved", reason="no official documentation found")
 
-    repositories = {}
+    # Layer 2B: tool evidence matching (at most 1 search).
+    repo_candidates = {}    # identity_key -> {"url": str, "via": set, "sources": list}
+    owner_pages = {}        # owner_lower -> url
     for url in urls:
-        if is_code_host(url) and squash_name(identity_key(url).rsplit("/", 1)[-1]) == squashed:
-            repositories.setdefault(identity_key(url), url)
-    found = {}
-    for key, url in repositories.items():       # a search returns a handful at most
-        try:
-            if key.startswith("github.com/"):
-                data = web.repository(_github_path(url))
-                if not data.get("fork"):
-                    found[data["full_name"].lower()] = (data["full_name"].split("/")[0],
-                                                        _from_repository(data, url, by_name=True))
-            else:
-                found[key] = (key.split("/")[1], _page_identity(web, url, code=True, by_name=True))
-        except _Missing:
+        parts = urlsplit(url if "://" in url else "https://" + url)
+        host = (parts.hostname or "").removeprefix("www.").lower()
+        segs = [s for s in parts.path.split("/") if s]
+        key = identity_key(url)
+        if is_code_host(url):
+            if len(segs) == 1 and segs[0].lower() not in _RESERVED_OWNERS:
+                owner_pages.setdefault(segs[0].lower(), f"https://{host}/{segs[0]}")
+            elif key and key not in repo_candidates and len(repo_candidates) < _MAX_REPO_CANDIDATES:
+                repo_candidates[key] = {"url": url, "via": set(), "sources": []}
+
+    # Discover repos from an owner page named in the post when search returned only the profile.
+    squashed_ctx = squash_name(context)
+    squashed_name_ctx = squash_name(f"{name} {context}")
+    existing_owners = {k.split("/")[1].lower() for k in repo_candidates if k.count("/") >= 2}
+    owner_sources = {}
+    owner_fetched = False
+    for owner_low, owner_url in owner_pages.items():
+        if owner_low in existing_owners or owner_fetched:
             continue
-    if found:
-        squashed_context = squash_name(context)
-        named = [i for owner, i in found.values()
-                 if len(squash_name(owner)) >= 4 and squash_name(owner) in squashed_context]
-        chosen = named if len(named) == 1 else [i for _, i in found.values()]
-        if len(chosen) == 1 and (entity["resolved"] or named):
-            return chosen[0]
-        candidates = [i["repo_url"] for _, i in found.values()]
+        owner_sq = squash_name(owner_low)
+        if len(owner_sq) >= 4 and (owner_sq in squashed_name_ctx or (
+                owner_sq.rstrip("s") in squashed_name_ctx and len(owner_sq.rstrip("s")) >= 4)):
+            owner_fetched = True
+            discovered, o_source = _owner_page_repos(web, owner_low, owner_url, name, squashed)
+            if o_source:
+                owner_sources[owner_low] = o_source
+            for rurl in discovered:
+                rkey = identity_key(rurl)
+                if rkey and rkey not in repo_candidates:
+                    repo_candidates[rkey] = {
+                        "url": rurl, "via": {"owner_page"},
+                        "sources": [o_source] if o_source else []}
+
+    # Package registry entries (at most 2 lookups).
+    reg_checked = 0
+    for url in urls:
+        if reg_checked >= _MAX_REGISTRY_LOOKUPS:
+            break
+        host = (urlsplit(url).hostname or "").removeprefix("www.").lower()
+        if host not in ("npmjs.com", "pypi.org", "crates.io", "rubygems.org", "pkg.go.dev"):
+            continue
+        reg_checked += 1
+        found = _registry_repo(web, url, squashed)
+        if not found:
+            continue
+        rurl, rsource = found
+        rkey = identity_key(rurl)
+        if not rkey:
+            continue
+        entry = repo_candidates.setdefault(rkey, {"url": rurl, "via": set(), "sources": []})
+        entry["via"].add("package_registry")
+        if rsource:
+            entry["sources"].append(rsource)
+
+    # Evaluate every candidate with evidence signals (never loose substring alone).
+    post_words = _topic_words(context) - _topic_words(name)
+    evaluated = {}
+    for key, entry in repo_candidates.items():
+        url = entry["url"]
+        via = entry["via"]
+        extra_sources = list(entry["sources"])
+        gh = _github_path(url)
+        path = [squash_name(s) for s in key.split("/")[1:]]
+        named_so = (bool(via) or path[-1] == squashed or _one_sided_suffix(squashed, path[-1])
+                    or _owner_and_repo_match(name, path[-2], path[-1]))
+        if gh:
+            rm_url = f"https://raw.githubusercontent.com/{gh}/HEAD/README.md"
+            rm_res = None
+            if not named_so:        # its README has to say the name; GitHub's API is scarce
+                rm_res = web.peek(rm_url)
+                if not rm_res or squashed not in squash_name(rm_res[0][:_README_SCAN]):
+                    continue
+            meta_res = web.peek(f"https://api.github.com/repos/{gh}", needed=True)
+            if not meta_res:
+                continue
+            text, api_source = meta_res
+            try:
+                data = _metadata(gh, text)
+            except _Missing:
+                continue
+            if data.get("fork"):
+                continue
+            full_name = data["full_name"]
+            owner, repo = full_name.split("/", 1)
+            asked_repo = gh.split("/", 1)[1]
+            if _is_derivative_repo(name, repo):
+                continue
+            description = str(data.get("description") or "")
+            if not rm_res:
+                rm_url = f"https://raw.githubusercontent.com/{full_name}/HEAD/README.md"
+                rm_res = web.peek(rm_url, needed=True)
+            readme, rm_source = rm_res if rm_res else ("", None)
+            cand_id = _from_repository(
+                {**data, "readme": (rm_url, readme) if rm_res else None}, url, by_name=True)
+            cand_sources = [api_source, *extra_sources, *([rm_source] if rm_source else [])]
+            eval_key = full_name.lower()
+            ident_sources = [api_source]
+        else:
+            segs = [s for s in key.split("/") if s]
+            owner, repo = segs[-2], segs[-1]
+            if _is_derivative_repo(name, repo):
+                continue
+            page_res = web.peek(url, needed=named_so)
+            if not page_res:
+                continue
+            readme, page_source = page_res
+            asked_repo, description = repo, ""
+            cand_id = _identity("verified", meta={"page": (url, readme)}, by_name=True,
+                                repo_url=url)
+            cand_sources = [page_source, *extra_sources]
+            eval_key = key
+            ident_sources = [page_source]
+
+        owner_sq, repo_sq = squash_name(owner), squash_name(repo)
+        asked_repo_sq = squash_name(asked_repo)
+        owner_and_repo = _owner_and_repo_match(name, owner_sq, repo_sq)
+        package_registry = "package_registry" in via
+        exact_repo = repo_sq == squashed or asked_repo_sq == squashed
+        asked_renamed = asked_repo_sq == squashed and repo_sq != squashed
+        owner_named = (
+            len(owner_sq) >= 4
+            and owner_sq != squashed
+            and (owner_sq in squashed_ctx
+                 or (len(owner_sq.rstrip("s")) >= 4 and owner_sq.rstrip("s") in squashed_ctx)))
+        owner_page = owner.lower() in owner_pages and (
+            owner_named or owner_and_repo or "owner_page" in via)
+        readme_title, readme_mentions, fits, readme_section = _readme_signals(
+            name, readme, description, context)
+
+        # For "Bramble MCP", bramble is as good as bramble-mcp. For "Bramble", bramble-mcp is an add-on.
+        upstream = _one_sided_suffix(squashed, repo_sq) and len(repo_sq) < len(squashed)
+        # "Jane Doe Skills" names an owner; "Deep Research" need not be deep/research.
+        names_owner = repo_sq in _PACK_SUFFIXES or re.search(r"\sby\s", name, re.I)
+        qualifies = (
+            (owner_and_repo and (fits or names_owner))
+            or (package_registry and fits)
+            or (exact_repo and (owner_named or readme_title or (readme_mentions and fits)
+                                or (asked_renamed and not post_words)))
+            or (upstream and readme_mentions and fits)
+            or (readme_title and fits)
+            or readme_section
+        )
+        if not qualifies:
+            continue
+        weight = (
+            (3 if owner_and_repo else 0)
+            + (2 if owner_named else 0)
+            + (2 if owner_page else 0)
+            + (1 if exact_repo or upstream or package_registry else 0)
+        )
+        if owner.lower() in owner_sources:
+            cand_sources.append(owner_sources[owner.lower()])
+        evaluated[eval_key] = {
+            "weight": weight, "identity": cand_id, "sources": cand_sources,
+            "api_sources": ident_sources, "strong": owner_named or owner_and_repo,
+        }
+
+    if evaluated:
+        max_weight = max(c["weight"] for c in evaluated.values())
+        top = [c for c in evaluated.values() if c["weight"] == max_weight]
+        if len(top) == 1 and (entity["resolved"] or top[0]["strong"]):
+            web.record(*top[0]["sources"])
+            return top[0]["identity"]
+        for c in evaluated.values():
+            web.record(*c["api_sources"])
+        candidates = [c["identity"]["repo_url"] for c in evaluated.values()]
         return _identity("ambiguous", candidates=candidates,
                          reason="identity ambiguous: " + ", ".join(sorted(candidates)))
 
@@ -498,10 +1086,16 @@ def _identify(web, entity, context):
         host = urlsplit(url if "://" in url else "https://" + url).hostname.removeprefix("www.")
         if entity["resolved"] and not is_code_host(url) and squashed in (
                 squash_name(host), squash_name(host.split(".")[0])):
-            try:
-                return _page_identity(web, f"https://{host}/", by_name=True)
-            except _Missing:
+            home_url = f"https://{host}/"
+            found = web.peek(home_url, needed=True)
+            if not found:
                 continue
+            text, source = found
+            _, mentions, fits, _ = _readme_signals(name, text, "", context)
+            if mentions and fits:
+                web.record(source)
+                return _identity("verified", meta={"page": (home_url, text)}, by_name=True,
+                                 homepage_url=home_url)
     return _identity("unresolved", reason="no primary source found")
 
 
@@ -543,6 +1137,12 @@ def _gather(web, identity):
         except (ValueError, TypeError, KeyError, AttributeError):
             unchecked.append(what)
     url = f"https://raw.githubusercontent.com/{full_name}/HEAD/README.md"
+    if "readme" in meta:
+        cached = meta["readme"]
+        if cached is None:
+            unchecked.append("README")
+            return upstream, [], unchecked
+        return upstream, [cached], unchecked
     readme = web.optional(url, unchecked, "README")
     if readme is None and "README" not in unchecked:
         unchecked.append("README")
