@@ -33,7 +33,7 @@ from urllib.parse import urlsplit
 from itv.records import (EntityType, Lifecycle, Stance, canonical_json, digest, identity_key,
                          is_code_host, squash_name, utc_iso)
 from itv.routes import RouteDeferred, UnsafeURL
-from itv import failures, workflow_profile as wp
+from itv import decisions, failures, workflow_profile as wp
 
 MAX_DEEP = 5
 STALE_AFTER = timedelta(days=30)        # our evidence
@@ -44,6 +44,7 @@ MAX_CLAIM_BYTES = 6_000                 # of claim text in one prompt; the rest 
 MAX_PAGE_CHARS = 1_000_000              # of one fetched page
 MATCHED_BY_NAME = "identity matched by name from a search, not by a link in the post"
 _RANK = ("shortlist", "compare", "defer", "no_action", "unresolved")
+OPTIONAL_HARNESSES = frozenset({"Codex"})     # not installed is a known fact, not a doubt
 
 _STRINGS = {"type": "array", "items": {"type": "string"}}
 SCHEMA = {
@@ -182,6 +183,8 @@ class _Setup:
             material += sorted({"|".join([section, *(r[c] for c in columns)])
                                 for r in self.rows(section)})
         self.digest = digest(canonical_json(material))
+        self.absent = {r["Name"] for r in self.rows(wp.HARNESSES)
+                       if r["Name"] in OPTIONAL_HARNESSES and r["Version"] == "unknown: missing"}
 
     def rows(self, section):
         found = self.profile.sections.get(section)
@@ -226,7 +229,8 @@ class _Setup:
         found = [self.row_fact(wp.OS_SERVER, os_row) if os_row else
                  {"section": wp.OS_SERVER, "key": "os_family", "value": "not recorded",
                   "source": "-", "checked": "-", "state": "unknown"}]
-        found += [self.row_fact(wp.HARNESSES, row) for row in self.rows(wp.HARNESSES)]
+        found += [self.row_fact(wp.HARNESSES, row) for row in self.rows(wp.HARNESSES)
+                  if row["Name"] not in self.absent]
         name, installed = entity["display_name"], self.installed(entity["display_name"])
         if installed:
             found.append(self.row_fact(*installed))
@@ -240,7 +244,7 @@ class _Setup:
 
     @property
     def harnesses(self):
-        return [r["Name"] for r in self.rows(wp.HARNESSES)]
+        return [r["Name"] for r in self.rows(wp.HARNESSES) if r["Name"] not in self.absent]
 
     def os_is(self, family):
         return any(r["Key"] == "os_family" and r["Value"] == family
@@ -924,6 +928,76 @@ def _post_disposition(registry, post_id, outcomes, offered):
         lines.append(f"{len(offered)} more named; pick which to research.")
     registry.set_disposition(post_id, found[0][1], "\n".join(lines))
     return found[0][1]
+
+
+def rejudge_setup(registry, *, profile_text, now=None):
+    """Judge again, from the stored evidence, each latest audit that could not tell whether a
+    harness is there, once the profile can. No search, fetch or model call. Returns the count."""
+    now = now or datetime.now(timezone.utc)
+    setup = _Setup(profile_text, now=now)
+    rows = {r["Name"]: r for r in setup.rows(wp.HARNESSES)}
+    with registry.transaction() as conn:
+        audited = [r[0] for r in conn.execute("SELECT DISTINCT entity_id FROM audit ORDER BY 1")]
+    judged = []
+    for entity_id in audited:
+        entity, last = registry.get_entity(entity_id), latest_audit(registry, entity_id)
+        if not entity or not last or not last["findings"].get("researched"):
+            continue
+        unknown = {f["key"] for f in last["profile_facts"]
+                   if f["section"] == wp.HARNESSES and f["state"] == "unknown"}
+        if not unknown or any(k not in setup.absent and (
+                k not in rows or setup.state(wp.HARNESSES, k) != "fresh") for k in unknown):
+            continue
+        facts = [setup.row_fact(wp.HARNESSES, rows[f["key"]]) if f["key"] in unknown else f
+                 for f in last["profile_facts"]
+                 if not (f["section"] == wp.HARNESSES and f["key"] in setup.absent)]
+        findings = last["findings"]
+        fit, verdict = findings["fit"], findings["verdict"]
+        supported = [h for h in fit["harnesses"] if h not in setup.absent]
+        disposition, reasons = last["disposition"], verdict["reasons"]
+        if _owned(entity, setup):           # the profile may have found the tool itself, too
+            disposition, reason = _owned_disposition(entity, setup)
+            reasons, facts = [reason], setup.facts(entity)
+        elif disposition == "compare":
+            reasons = [r for r in reasons
+                       if r not in {f"setup fact unknown: {k}" for k in unknown}]
+            if fit["harnesses"] and not supported and entity["type"] == EntityType.TOOL:
+                reasons.append("harness support unconfirmed")
+            if not reasons:
+                disposition = "shortlist"
+                reasons = ["verified upstream, fits the current setup, no counter-claim"]
+        elif reasons == ["Cursor only upstream; setup fact not fresh"]:
+            disposition, reasons = "no_action", ["Cursor only upstream"]
+        fit["harnesses"] = supported
+        verdict.update(disposition=disposition, reasons=reasons)
+        findings["basis"]["profile"] = setup.digest
+        solved = {f"setup fact unknown: {wp.HARNESSES} / {k}" for k in unknown}
+        # Dated as the evidence it rests on, so that goes stale when it would have.
+        _store(registry, entity_id, now=_when(last["at"]), trigger="setup_known",
+               disposition=disposition, findings=findings, facts=facts,
+               alternatives=last["alternatives"],
+               uncertainty="; ".join(d for d in last["uncertainty"].split("; ") if d not in solved))
+        judged.append(entity_id)
+    _restate_posts(registry, judged)
+    return len(judged)
+
+
+def _restate_posts(registry, entity_ids):
+    """The dispositions of the posts that name these entities, from their latest audits."""
+    with registry.transaction() as conn:
+        saves = [(r[0], r[1]) for r in conn.execute("SELECT post_id, entity_id FROM entity_save"
+                                                    " ORDER BY id")]
+    for post_id in {post for post, entity_id in saves if entity_id in entity_ids}:
+        if not registry.get_post(post_id)["disposition"]:
+            continue                # still waiting: the audit of the post states it
+        if decisions.of(registry, post_id) == "skip":
+            continue                # an early skip is kept in the disposition itself
+        named = [e for p, e in saves if p == post_id]
+        state = registry.get_state(NAMESPACE, f"post:{post_id}") or {"offered": []}
+        outcomes = [Outcome(e, "failed" if failures.given_up(registry, f"entity:{e}") else "reused")
+                    for e in named]
+        _post_disposition(registry, post_id, outcomes,
+                          [e for e in state["offered"] if not latest_audit(registry, e)])
 
 
 def run_requests(registry, *, routes, profile_text, now=None, probe=None, home=None):

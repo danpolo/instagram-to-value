@@ -27,10 +27,13 @@ check).
 5. Carries out Keep, Revert and stops.
 6. Answers each "change the plan" note with a revised card, or says why it cannot (see below).
 7. Reports requests that expired, and answers each **Ask again** tap (see below).
-8. Reads the YouTube links you sent the bot and the videos that saved posts refer to (see Videos
+8. Judges again, from the stored evidence, the audits that could not tell which harnesses are
+   installed, once the profile can. No search or model call. A harness is found on `PATH` or in
+   `~/.local/bin`; Codex not being installed is no doubt.
+9. Reads the YouTube links you sent the bot and the videos that saved posts refer to (see Videos
    you send and Referenced videos).
-9. Researches selected posts as QuotaPulse allows, 20 at most (`--max-posts`).
-10. Looks up at most 3 shortlisted repositories and asks about at most one new change at a time.
+10. Researches selected posts as QuotaPulse allows, 20 at most (`--max-posts`).
+11. Looks up at most 3 shortlisted repositories and asks about at most one new change at a time.
 
 Posts never tried go first. A post that failed, or waited for a route or for capacity, is tried again
 after them, longest untried first. A link you submitted yourself is the exception: once it has
@@ -44,7 +47,11 @@ shape, `schema_mismatch`), only that post waits, the next ones are still read, a
 most once a day.
 
 When posts or picks you are waiting for are held because QuotaPulse gives no usage data or shows no
-usable quota, the pass tells you, at most once a day, and exits 1. Backlog posts wait in silence.
+usable quota, the pass tells you, at most once a day, and exits 1.
+
+Every pass that leaves posts waiting logs one line with how many and why. Once posts have been
+waiting for a day, backlog ones included, you are told at most once a day, unless a message of that
+day already said why.
 
 A pass is safe to repeat. A second pass started while one runs does nothing. A failed step is sent
 to you once in Telegram, and again only if it fails after it has worked in between; the pass exits 1. Watchlist posts are stored but not processed.

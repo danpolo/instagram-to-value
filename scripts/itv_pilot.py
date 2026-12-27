@@ -19,13 +19,15 @@ approved; read the finished sessions in the harness logs into the open trials (m
 out Keep, Revert and stops (these and the applies are never held back by quota: a restore must not
 wait); answer his "change the plan" notes with a new version to approve, or why not (no model);
 report expired requests and, where he tapped "Ask again", send a new version or why not (no model);
+judge again the audits that could not tell which harnesses are there (no model);
 read the videos that saved posts refer to and those Dan sent the bot (free routes only, within
 their own daily caps);
 research the selected posts that QuotaPulse allows; ask about at most one change. Watchlist posts are
 stored and not processed. The pass only queues messages; the bot sends them. Every step is safe to
 run again. A failed step makes the pass exit non-zero and is told to Dan once, and once more if it
 fails again after it has worked. Posts he waits for that are held for want of quota or usage data
-count as a failed step, told at most once a day.
+count as a failed step, told at most once a day. Every pass that leaves posts waiting logs how many
+and why; after a day of that Dan is told, at most once a day.
 """
 import argparse
 import faulthandler
@@ -35,8 +37,9 @@ import os
 import sys
 import time
 import traceback
+from collections import Counter
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -53,7 +56,7 @@ from itv.quota import MANUAL, WATCH, Job, schedule  # noqa: E402
 from itv.records import EntityType, Lifecycle, ParsedEntry, utc_iso  # noqa: E402
 from itv.registry import Registry  # noqa: E402
 from itv.routes import Config, Ledger, RouteDeferred, Routes, http_send  # noqa: E402
-from itv.telegram_workflow import queue_message  # noqa: E402
+from itv.telegram_workflow import KIND, queue_message  # noqa: E402
 from quota_router import fetch_usage, pick_quota  # noqa: E402
 from secrets_lib import DEFAULT_SECRETS, load_secret  # noqa: E402
 
@@ -62,6 +65,8 @@ NAMESPACE = "pilot"
 MAX_POSTS = 20                  # research jobs per pass; the rest follow on the next
 PROPOSAL_ATTEMPTS = 3           # repositories looked up per pass (GitHub allows 60 calls an hour)
 PASS_MINUTES = 45               # an hourly pass still running then is stuck: it ends itself
+WAITING_TOLD_AFTER = timedelta(days=1)      # posts waiting this long are told to Dan
+_WAIT_NOTICES = ("no_route", "capacity", "unusable", "error:quota")    # already say posts wait
 _KIND = {"post": "", "entity": "Researching ", "pick": "Your pick ",
          "proposal": "Preparing a change for ", "scan": "Reading the videos named in ",
          "video": "Reading the video "}
@@ -495,6 +500,39 @@ class Pass:
         if any(d.job.id == "picks" for d in run):
             self._picks(text)
 
+    def judge_again(self, text):
+        count = audit.rejudge_setup(self.registry, profile_text=text, now=self.now())
+        if count:
+            print(f"  {count} audit(s) judged again", flush=True)
+
+    def report_waiting(self):
+        """One log line for the posts left waiting; one message a day once that has lasted."""
+        for post_id in references.closed(self.registry):    # not researched, so not waiting
+            if self.registry.get_state(NAMESPACE, f"waiting:{post_id}"):
+                self.registry.set_state(NAMESPACE, f"waiting:{post_id}", None)
+        reasons = Counter(
+            self.registry.get_state(NAMESPACE, f"waiting:{post_id}") or "the next pass"
+            for _, post_id in self._jobs().values() if post_id)
+        since = self.registry.get_state(NAMESPACE, "waiting_since")
+        if not reasons:
+            if since:
+                self.registry.set_state(NAMESPACE, "waiting_since", None)
+            return
+        count = sum(reasons.values())
+        why = ", ".join(f"{n} {reason}" for reason, n in reasons.most_common())
+        print(f"  waiting: {count} post(s): {why}", flush=True)
+        if not since:
+            since = self.now().isoformat()
+            self.registry.set_state(NAMESPACE, "waiting_since", since)
+        if self.now() - datetime.fromisoformat(since) < WAITING_TOLD_AFTER:
+            return
+        today = f"{self.now():%Y-%m-%d}"
+        told = {intent["key"] for intent in self.registry.intents(kind=KIND)}
+        if not any(f"tg:{NAMESPACE}:{kind}:{today}" in told for kind in _WAIT_NOTICES):
+            self.tell(f"waiting:{today}",
+                      f"{count} post(s) are waiting to be researched: {why}. Every pass tries "
+                      "again; `status` lists them.")
+
     def referenced_videos(self, max_posts):
         references.follow(self.registry, routes=self.routes, now=self.now(), max_scans=max_posts,
                           progress=Progress)
@@ -683,7 +721,9 @@ class Pass:
         self.step("asked again", self.ask_again)
         self.step("referenced videos", lambda: self.referenced_videos(max_posts))
         if profile and profile[0] is not None:
+            self.step("judged again", lambda: self.judge_again(profile[0]))
             self.step("research", lambda: self.research(profile[0], max_posts))
+            self.step("waiting posts", self.report_waiting)
             self.step("announce picks", self.announce_picks)
             self.step("proposals", self.propose)
         self.step("failed items", self.tell_given_up)
@@ -703,7 +743,7 @@ def status(registry):
         elif post["disposition"]:
             state = post["disposition"].replace("_", " ")
         elif registry.current_evidence(post["id"]):
-            reason = registry.get_state(NAMESPACE, f"waiting:{post['id']}", "the next pass")
+            reason = registry.get_state(NAMESPACE, f"waiting:{post['id']}") or "the next pass"
             state = f"waiting: {reason}"
         elif post["platform"] == "instagram":
             state = "waiting: not in a report yet"
@@ -983,5 +1023,13 @@ def main(argv=None, *, drive_run=drive_intake.run_rclone, routes=None, now=None,
                             ).run(args.max_posts)
 
 
+def find_user_programs():
+    """cron's PATH lacks ~/.local/bin, where the harnesses are that approved commands call."""
+    path, extra = os.environ.get("PATH", os.defpath), str(Path.home() / ".local/bin")
+    if extra not in path.split(os.pathsep):
+        os.environ["PATH"] = f"{path}{os.pathsep}{extra}"
+
+
 if __name__ == "__main__":
+    find_user_programs()
     sys.exit(main())

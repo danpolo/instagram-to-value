@@ -212,11 +212,14 @@ def extract(entry, *, complete, known=None):
         matches = _occurrences(item.get("name", ""), text)
         if not matches:
             continue        # not in the post: invented
+        if all(text[:m.start()].endswith("#") for m in matches):
+            continue        # only a hashtag
         name = _spelled(matches[0])
         normalized = normalize_name(name)
         type_ = EntityType(item.get("type", EntityType.TOOL))
         resolved = bool(item.get("resolved", False))
-        if (not normalized or normalized in _AMBIENT or _COUNT_SLOT.search(normalized) or
+        if (not normalized or normalized in _AMBIENT or normalized in ("prompt", "prompts") or
+                _COUNT_SLOT.search(normalized) or
                 (not resolved and type_ == EntityType.TOOL and _UNNAMED_SLOT.search(normalized))):
             continue
         add(matches[0].start(), PointerCandidate(name, type_, resolved=resolved))

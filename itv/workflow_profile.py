@@ -138,7 +138,8 @@ class Profile:
 
 def run_probe(name, *, run=subprocess.run, which=shutil.which):
     argv = PROBES[name]
-    binary = which(argv[0])
+    # cron's PATH may not hold ~/.local/bin
+    binary = which(argv[0]) or which(str(Path.home() / ".local/bin" / argv[0]))
     if not binary:
         return Probe("missing")
     try:
