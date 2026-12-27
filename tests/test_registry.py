@@ -385,6 +385,40 @@ def test_name_only_entity_takes_the_repo_when_it_appears(reg):
     assert entity["repo_url"] == "https://github.com/a/graphify"
 
 
+def saved_by(reg, candidate, code):
+    """`candidate` as named by the post `code`: (entity id, post id)."""
+    post = reg.upsert_post(entry(code).key, seen_at=T1, selected=True).id
+    entity = reg.upsert_entity(candidate, post_id=post).id
+    reg.link_save(entity, post)
+    return entity, post
+
+
+@pytest.mark.parametrize("known, later", [
+    (tool("Graphify"), tool("Graphify", repo_url="https://github.com/a/graphify")),
+    (tool("Graphify"), tool("Graphify", homepage_url="https://graphify.example")),
+    (tool("Graphify", homepage_url="https://graphify.example"),
+     tool("Graphify", repo_url="https://github.com/a/graphify")),
+    (tool("Graphify", homepage_url="https://graphify.example"),
+     tool("Graphify", homepage_url="https://graphify.example",
+          repo_url="https://github.com/a/graphify")),
+])
+def test_an_address_from_another_post_is_asked_about_not_taken(reg, known, later):
+    first, _ = saved_by(reg, known, "AAA")
+    before = reg.get_entity(first)
+    second, _ = saved_by(reg, later, "BBB")
+
+    assert second != first and reg.get_entity(first) == before
+    assert [(c["low_id"], c["high_id"]) for c in reg.merge_candidates()] == [(first, second)]
+    assert saved_by(reg, tool("Graphify"), "CCC")[0] == first        # bare mentions stay put
+
+
+def test_the_same_post_may_add_an_address_to_its_own_tool(reg):
+    first, post = saved_by(reg, tool("Graphify"), "AAA")
+    again = reg.upsert_entity(tool("Graphify", repo_url="https://github.com/a/graphify"),
+                              post_id=post)
+    assert again.id == first and not reg.merge_candidates()
+
+
 def test_same_name_with_different_repos_stays_separate(reg):
     a = reg.upsert_entity(tool("Graphify", repo_url="https://github.com/a/graphify"))
     b = reg.upsert_entity(tool("Graphify", repo_url="https://github.com/b/graphify"))

@@ -37,6 +37,7 @@ import os
 import sys
 import time
 import traceback
+import unicodedata
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -732,6 +733,12 @@ class Pass:
         return 1 if self.failed else 0
 
 
+def _show(line):
+    """Print a line that may hold outside text: no control or direction characters."""
+    print("".join(c for c in line if unicodedata.category(c)[0] != "C"
+                  and unicodedata.category(c) not in ("Zl", "Zp")))
+
+
 def status(registry):
     with registry.transaction() as conn:
         posts = [dict(row) for row in conn.execute(
@@ -752,24 +759,24 @@ def status(registry):
             state = f"not evaluated: {why}" if why else "waiting: the video is not read yet"
         if named := references.origins(registry, post):
             state += f"  (named in {', '.join(named[:3])})"
-        print(f"{post['canonical_url']}  {state}")
-    print(f"{len(posts)} selected post(s), "
+        _show(f"{post['canonical_url']}  {state}")
+    _show(f"{len(posts)} selected post(s), "
           f"{sum(bool(p['disposition']) for p in posts)} with a disposition"
           + (f", {len(chosen)} decided by Dan" if chosen else ""))
     _references_status(registry)
     for entity, last in _to_propose(registry):
         if last and last["status"] == "fetch_failed" and "retry_at" in last:
             retry = datetime.fromisoformat(last["retry_at"]).astimezone(_ISRAEL)
-            print(f"{entity['display_name']}: repository could not be fetched ({last['tries']} "
+            _show(f"{entity['display_name']}: repository could not be fetched ({last['tries']} "
                   f"time(s)), next try after {retry:%Y-%m-%d %H:%M} Israel time")
     for item, found in failures.recorded(registry):
         over = found["tries"] >= failures.MAX_TRIES
-        print(f"{_KIND[item.partition(':')[0]]}{found['what']}: {_failed(found)}; "
+        _show(f"{_KIND[item.partition(':')[0]]}{found['what']}: {_failed(found)}; "
               + ("not tried again by itself (`retry` tries it)" if over else "tried again"))
     if since := registry.get_state(NAMESPACE, "unfinished"):
-        print(f"The pass started {_israel(since)} did not finish.")
+        _show(f"The pass started {_israel(since)} did not finish.")
     if since := registry.get_state(NAMESPACE, "running"):
-        print(f"A pass started {_israel(since)} has not finished: it is running now or was ended.")
+        _show(f"A pass started {_israel(since)} has not finished: it is running now or was ended.")
 
 
 def retry(registry):
@@ -796,7 +803,7 @@ def _references_status(registry):
     found = references.summary(registry)
     if not found["found"]:
         return
-    print("references: " + ", ".join(f"{n} {name}" for name, n in found.items()))
+    _show("references: " + ", ".join(f"{n} {name}" for name, n in found.items()))
     for record in references.records(registry):
         if record["state"] == "read":
             continue
@@ -805,12 +812,12 @@ def _references_status(registry):
         named = [url for url in (registry.get_post(i)["canonical_url"] for i in record["origins"])
                  if url != label]        # a link Dan sent names itself
         why = f": {record['reason']}" if record["reason"] else ""
-        print(f"  {record['state']}  {label}{why}"
+        _show(f"  {record['state']}  {label}{why}"
               + (f"  (named in {named[0]})" if named else ""))
     if candidates := references.channels(registry):
-        print("channels to follow (not on any watchlist):")
+        _show("channels to follow (not on any watchlist):")
         for channel in candidates:
-            print(f"  {channel['creator']}  {channel['channel_url']}")
+            _show(f"  {channel['creator']}  {channel['channel_url']}")
 
 
 def decide(registry, path, *, now):

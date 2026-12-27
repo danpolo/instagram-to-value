@@ -241,7 +241,16 @@ class _Poll:
                    if (self.registry.get_state(NAMESPACE, f"doc:{e.doc_id}") or {})
                    .get("revision") != e.revision]
         changed.sort(key=lambda e: (e.revision, e.doc_id), reverse=True)
+
+        def tried(entry):       # "" for a version never tried: those go first
+            last = self.registry.get_state(NAMESPACE, f"tried:{entry.doc_id}") or {}
+            return last["at"] if last.get("revision") == entry.revision else ""
+
+        changed.sort(key=tried)     # then the longest untried, so failures take turns
         pending = changed[:MAX_EXPORTS_PER_POLL]
+        for entry in pending:
+            self.registry.set_state(NAMESPACE, f"tried:{entry.doc_id}",
+                                    {"revision": entry.revision, "at": self.now})
         complete = []
         for _ in range(MAX_ATTEMPTS):
             if not pending:

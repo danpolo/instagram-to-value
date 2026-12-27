@@ -277,7 +277,8 @@ def register(registry, entry, *, post_id, evidence_id, complete, known=None):
     with registry.transaction() as conn:
         entities = {}
         for pointer in result.pointers:
-            entity_id = registry.upsert_entity(pointer, source=f"evidence:{evidence_id}").id
+            entity_id = registry.upsert_entity(pointer, source=f"evidence:{evidence_id}",
+                                               post_id=post_id).id
             registry.link_save(entity_id, post_id, pointer.snippet, evidence_id=evidence_id)
             entities[pointer] = entity_id
         for item in result.claims:

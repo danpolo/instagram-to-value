@@ -476,8 +476,12 @@ class Registry:
                       or self._choose(self._by_name(conn, normalized, str(type))))
             return dict(chosen) if chosen else None
 
-    def upsert_entity(self, candidate, *, source=""):
-        """Attach a pointer to its entity, creating one when no exact and unambiguous match."""
+    def upsert_entity(self, candidate, *, source="", post_id=None):
+        """Attach a pointer to its entity, creating one when no exact and unambiguous match.
+
+        An entity that posts other than `post_id` have saved gains no new address this way: the
+        two stay separate and Dan is asked. Only a pointer with its exact repo may add a homepage.
+        """
         normalized = normalize_name(candidate.name)
         repo_url, home_url = candidate.repo_url, candidate.homepage_url
         if not identity_key(repo_url) and is_code_host(home_url):
@@ -511,6 +515,18 @@ class Registry:
             elif entity is None and url_clash is None and not any(map(conflicts, same_name)):
                 entity = self._choose(same_name, has_url=True)
 
+            unsure = None
+            if entity and not by_repo and any(
+                    key and not identity_key(entity[column]) for key, column in (
+                        (repo_key, "repo_url"), (home_key, "homepage_url"))):
+                if conn.execute("SELECT 1 FROM entity_save WHERE entity_id = ? AND post_id IS NOT ?",
+                                (entity["id"], post_id)).fetchone():
+                    unsure, entity = entity, None
+                    # A later mention without an address still means the established one.
+                    conn.execute("UPDATE OR IGNORE alias SET bare = 1 WHERE entity_id = ?"
+                                 " AND kind = 'name' AND scope = ? AND normalized = ?",
+                                 (unsure["id"], candidate.type, normalized))
+
             created = entity is None
             if created:
                 key = repo_key or home_key or f"{candidate.type}:{normalized}"
@@ -538,6 +554,9 @@ class Registry:
 
             if url_clash and url_clash["id"] != entity_id:
                 self.add_merge_candidate(entity_id, url_clash["id"], "same_url")
+            if unsure:
+                self.add_merge_candidate(entity_id, unsure["id"],
+                                         "same_url" if unsure == by_home else "same_name")
             if created:
                 for other in same_name:
                     self.add_merge_candidate(entity_id, other["id"], "same_name")

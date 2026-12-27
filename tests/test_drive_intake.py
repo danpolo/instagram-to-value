@@ -360,6 +360,26 @@ def test_exports_per_poll_are_capped_newest_first_and_the_rest_follow(poll, driv
     assert [d.doc_id for d in poll().documents] == ["doc-000", "doc-001", "doc-002"]
 
 
+@pytest.mark.parametrize("data", [b"\xff\xfe\x00", None])      # unreadable, or never stored
+def test_reports_that_keep_failing_do_not_hold_back_older_ones(poll, drive, registry, data):
+    drive.add("backfill", "older", modified=stamp(100))
+    for i in range(di.MAX_EXPORTS_PER_POLL):
+        drive.add("backfill", f"bad-{i:03}", data=data, modified=stamp(1))
+    poll()                                   # nothing is acknowledged
+    assert "older" in [d.doc_id for d in poll(NOW + timedelta(hours=1)).documents]
+
+
+def test_a_corrected_report_goes_ahead_of_ones_already_tried(poll, drive, registry):
+    total = di.MAX_EXPORTS_PER_POLL + 1
+    for i in range(total):
+        drive.add("backfill", f"doc-{i:03}", modified=stamp(total - i + 1))
+    poll()
+    poll(NOW + timedelta(hours=1))
+    drive.folders[FOLDERS["backfill"]]["doc-001"]["modified"] = stamp(0.5)
+    again = poll(NOW + timedelta(hours=2))
+    assert "doc-001" in [d.doc_id for d in again.documents]
+
+
 # --- read-only ----------------------------------------------------------------------------------
 
 def test_argv_allows_only_reads_with_the_readonly_scope(poll, drive, registry, key_file):
