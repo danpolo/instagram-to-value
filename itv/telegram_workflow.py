@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from itv import references
+from itv.audit import latest_audit
 from itv.records import Gap, digest, parse_post_url, utc_iso
 
 KIND = "telegram_send"
@@ -345,14 +346,15 @@ class Consumer:
         if post["disposition_reason"]:
             lines.append(post["disposition_reason"])
         for entity in self._rows(
-                "SELECT e.display_name, e.lifecycle, (SELECT disposition FROM audit a WHERE"
-                " a.entity_id = e.id ORDER BY a.id DESC LIMIT 1) AS audited"
+                "SELECT e.id, e.display_name, e.lifecycle"
                 " FROM entity_save s JOIN entity e ON e.id = s.entity_id WHERE s.post_id = ?"
                 " ORDER BY s.id", post["id"]):
             if entity["lifecycle"] != "Untried":
                 status = entity["lifecycle"]
             else:
-                status = (entity["audited"] or "not researched yet").replace("_", " ")
+                audit = latest_audit(self.registry, entity["id"])
+                status = (audit["disposition"] if audit
+                          else "not researched yet").replace("_", " ")
             lines.append(f"• {entity['display_name']}: {status}")
         for gap in self._rows(
                 "SELECT reason, detail FROM gap WHERE post_id = ? AND reason NOT IN (?, ?)"

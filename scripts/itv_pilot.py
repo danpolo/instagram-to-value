@@ -120,11 +120,12 @@ def _to_propose(registry):
     with registry.transaction() as conn:
         asked |= {row["entity_id"] for row in conn.execute("SELECT entity_id, post_id FROM entity_save")
                   if row["post_id"] in closed}
-        shortlisted = [row[0] for row in conn.execute(
-            "SELECT entity_id FROM audit a WHERE disposition = 'shortlist' AND id ="
-            " (SELECT max(id) FROM audit WHERE entity_id = a.entity_id) ORDER BY id")]
+        ever = [row[0] for row in conn.execute(
+            "SELECT DISTINCT entity_id FROM audit WHERE disposition = 'shortlist'")]
+    current = [last for last in (audit.latest_audit(registry, e) for e in ever)
+               if last and last["disposition"] == "shortlist"]
     found = []
-    for entity_id in shortlisted:
+    for entity_id in (last["entity_id"] for last in sorted(current, key=lambda last: last["id"])):
         entity = registry.get_entity(entity_id)
         if entity_id in asked or not entity or entity["lifecycle"] != Lifecycle.UNTRIED:
             continue

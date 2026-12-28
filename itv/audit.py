@@ -161,18 +161,29 @@ class _Missing(Exception):
 
 
 def latest_audit(registry, entity_id, *, researched=None):
-    """The newest stored audit with its JSON decoded, or None."""
+    """The current audit with its JSON decoded, or None: the newest one made for the entity's
+    address, else the newest made before any address was known. A merge also brings audits of the
+    other entry's addresses; those stay as history."""
     with registry.transaction() as conn:
+        entity = registry.get_entity(entity_id)
         found = conn.execute("SELECT * FROM audit WHERE entity_id = ? ORDER BY id DESC",
                              (entity_id,)).fetchall()
+    own = {identity_key(entity[column]) for column in ("repo_url", "homepage_url")
+           } - {None, ""} if entity else set()
+    unaddressed = None
     for row in found:
         audit = dict(row)
         for column, name in (("findings_json", "findings"), ("alternatives_json", "alternatives"),
                              ("profile_facts_json", "profile_facts")):
             audit[name] = json.loads(audit.pop(column))
-        if researched is None or audit["findings"].get("researched") == researched:
+        if researched is not None and audit["findings"].get("researched") != researched:
+            continue
+        address = audit["findings"].get("basis", {}).get("identity")
+        if not own or address in own:
             return audit
-    return None
+        if not address:
+            unaddressed = unaddressed or audit
+    return unaddressed
 
 
 def _words(text):

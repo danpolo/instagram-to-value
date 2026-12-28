@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from itv.audit import latest_audit
 from itv.change_plan import EVALUATION, ChangePlan, PlanError
 from itv.records import digest, utc_iso
 from itv.telegram_workflow import KIND, NAMESPACE as BOT_NAMESPACE, queue_message
@@ -146,9 +147,8 @@ def render_card(plan, version, scope, expires_at):
 
 # --- asking ----------------------------------------------------------------------------------
 
-def _require_vetted(conn, entity_id):
-    audit = conn.execute("SELECT disposition FROM audit WHERE entity_id = ? ORDER BY id DESC"
-                         " LIMIT 1", (entity_id,)).fetchone()
+def _require_vetted(registry, entity_id):
+    audit = latest_audit(registry, entity_id)
     if not audit or audit["disposition"] != "shortlist":
         raise PlanError(f"entity {entity_id} is not vetted: its latest audit is not a shortlist")
 
@@ -198,7 +198,7 @@ def propose(registry, plan, *, now=None, ttl=APPROVAL_TTL):
     text = plan.to_json()
     plan_hash = digest(text)
     with registry.transaction() as conn:
-        _require_vetted(conn, plan.entity_id)
+        _require_vetted(registry, plan.entity_id)
         rows = _latest(conn, plan.plan_id)
         if not _still_stands(rows, plan_hash, utc_iso(now)):
             version = rows[0]["version"] + 1 if rows else 1
