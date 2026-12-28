@@ -50,8 +50,12 @@ def parse(text):
     return found
 
 
-def record(registry, entries, *, now=None):
-    """Store parsed entries together. Returns ({choice: count}, [addresses of unknown posts])."""
+def record(registry, entries, *, now=None, reopen=None):
+    """Store parsed entries together. Returns ({choice: count}, [addresses of unknown posts]).
+
+    Clearing an earlier-style skip also empties the disposition that held it, then calls
+    `reopen(post id)` in the same transaction.
+    """
     counts, unknown = {}, []
     with registry.transaction():
         for key, choice in entries:
@@ -62,5 +66,10 @@ def record(registry, entries, *, now=None):
             # A cleared decision is stored too, or an earlier skip would come back.
             registry.set_state(NAMESPACE, str(post["id"]), {
                 "decision": None if choice == CLEAR else choice, "at": utc_iso(now)})
+            if choice == CLEAR and registry.get_post(post["id"])["disposition_reason"].startswith(
+                    _EARLIER_SKIP):
+                registry.set_disposition(post["id"], None)
+                if reopen:
+                    reopen(post["id"])
             counts[choice] = counts.get(choice, 0) + 1
     return counts, unknown

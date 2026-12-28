@@ -836,7 +836,18 @@ def decide(registry, path, *, now):
     except (OSError, UnicodeDecodeError, decisions.BadLine) as error:
         print(f"nothing changed: {error}")
         return 1
-    counts, unknown = decisions.record(registry, entries, now=now)
+
+    def research_again(post_id):
+        with registry.transaction() as conn:
+            for row in conn.execute("SELECT id FROM post_evidence WHERE post_id = ?",
+                                    (post_id,)).fetchall():
+                registry.set_state(NAMESPACE, f"done:{row[0]}", None)
+                # With no tool on record, only reading the post again gives it a disposition.
+                if not conn.execute("SELECT 1 FROM entity_save WHERE post_id = ?",
+                                    (post_id,)).fetchone():
+                    registry.set_state("pointers", str(row[0]), None)
+
+    counts, unknown = decisions.record(registry, entries, now=now, reopen=research_again)
     words = ", ".join(f"{counts.get(c, 0)} {c}" for c in decisions.CHOICES)
     cleared = counts.get(decisions.CLEAR, 0)
     print(f"stored: {words}" + (f", {cleared} cleared" if cleared else "")
