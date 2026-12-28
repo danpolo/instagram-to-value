@@ -303,9 +303,9 @@ class Pass:
             outcome = workflow_change.run_isolated(
                 self.registry, plan_id, plan_hash, isolation=self.isolation, home=self.home,
                 now=self.now())
-            if outcome.status != workflow_change.BUSY:
-                self.tell(f"evaluation:{payload['effect_key']}:{outcome.status}",
-                          f"Evaluation of {plan_id}: {outcome.status}. {outcome.reason}".strip())
+            if outcome.state != workflow_change.BUSY:
+                self.tell(f"evaluation:{payload['effect_key']}:{outcome.state}",
+                          f"Evaluation of {plan_id}: {outcome.state}. {outcome.reason}".strip())
             return
         if intent["state"] in _OPEN:
             workflow_change.apply_change(self.registry, plan_id, plan_hash, home=self.home,

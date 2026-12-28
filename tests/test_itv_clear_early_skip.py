@@ -1,10 +1,14 @@
-"""`clear` on a post skipped before there was a `decide` command. Offline, on the pilot's harness: every post and tool here is invented.
+"""`clear` on a post skipped before there was a `decide` command, and the outcome of an approved
+evaluation. Offline, on the pilot's harness: every post and tool here is invented.
     python3 -m pytest tests/test_itv_clear_early_skip.py -q"""
 import pytest
 
+from itv import approval, workflow_change
+from itv.change_plan import ChangePlan, Evaluation, Source
+from itv.records import digest
 from itv.registry import Registry
-from test_approval import no_network  # noqa: F401
-from test_itv_pilot import itv_pilot
+from test_approval import common, no_network, vet  # noqa: F401
+from test_itv_pilot import Pilot, itv_pilot
 from test_itv_references import Videos, decide, post_url, saved, start
 from test_workflow_change import home  # noqa: F401
 
@@ -120,3 +124,31 @@ def test_clearing_an_early_skip_is_stored_whole_or_not_at_all(tmp_path, home,  #
 
     assert only_post(pilot) == before
     assert pilot.rows("SELECT key FROM lane_state WHERE namespace = 'decisions'") == []
+
+
+def test_approved_evaluation_reports_its_outcome(tmp_path, home):  # noqa: F811
+    pilot = Pilot(tmp_path, home, secrets=False)
+    with pilot.registry() as reg:
+        entity_id = vet(reg, "oak-eval")
+        approval.propose(reg, ChangePlan(
+            plan_id="eval:oak", kind="plugin",
+            evaluation=Evaluation(("Inspect sample",), commands=(("sh", "-c", "echo ok"),),
+                                  write_scope=("none",), privileges=("no private access",)),
+            sources=(Source("https://example.test/oak", digest("oak"), "2026-12-15"),),
+            rollback_commands=(("true",),), privileges=(workflow_change.OWN_FILES,),
+            write_scope=("none",), risks=(), **common(entity_id)), now=pilot.clock())
+    pilot.bot(("Approve", "PRIVILEGED EVALUATION"))
+
+    class Isolation:
+        def run(self, argv):
+            if "echo ready" in argv[-1]:
+                return 0, "ready\n"
+            return 0, "" if "home-visible" in argv[-1] else "eval-ok\n"
+
+    assert itv_pilot.main(
+        ["run", "--data-dir", str(pilot.data), "--secrets", str(pilot.secrets)],
+        drive_run=pilot.drive, routes=pilot.cloud, now=pilot.clock, usage=lambda: pilot.usage,
+        home=pilot.home, command_run=pilot.command_run, isolation=Isolation(), host=lambda: {},
+        probe=lambda _argv: itv_pilot.wp.Probe("ok", "1.0.0")) == 0
+
+    assert any("Evaluation of eval:oak: evaluated" in m for m in pilot.messages())
