@@ -23,13 +23,16 @@ from test_itv_pilot import (NOW, REPO, SAVED, SHORTCODE, SKILL_NAME, Cloud,  # n
 from test_workflow_change import home  # noqa: E402,F401
 
 
+_INSTALL_FILES = ("/commits?", "/git/trees/", "raw.githubusercontent.com")
+
+
 class Flaky(Cloud):
     """Records every post read; `stuck` titles never get a model route."""
 
     def __init__(self, **kw):
         super().__init__(**kw)
         self.read, self.stuck = [], set()
-        self.fails_at, self.asked = None, []    # exact (installable file) fetches
+        self.fails_at, self.asked = None, []    # fetches of the files to install
 
     def complete(self, prompt, schema):
         if "\nPOST:\n" in prompt:
@@ -40,7 +43,8 @@ class Flaky(Cloud):
         return super().complete(prompt, schema)
 
     def fetch(self, url, *, exact=False):
-        if exact:
+        # The audit also reads the GitHub API exactly; those are not counted here.
+        if exact and any(part in url for part in _INSTALL_FILES):
             self.asked.append(url)
             if self.fails_at and self.fails_at in url:
                 raise RouteDeferred({"direct": "http_403"})
