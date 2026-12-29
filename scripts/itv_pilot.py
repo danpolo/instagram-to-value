@@ -42,7 +42,6 @@ from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 _HERE = Path(__file__).resolve().parent
@@ -56,7 +55,8 @@ from itv.change_plan import EVALUATION  # noqa: E402
 from itv.quota import MANUAL, WATCH, Job, schedule  # noqa: E402
 from itv.records import EntityType, Lifecycle, ParsedEntry, utc_iso  # noqa: E402
 from itv.registry import Registry  # noqa: E402
-from itv.routes import Config, Ledger, RouteDeferred, Routes, http_send  # noqa: E402
+from itv.routes import (Config, Ledger, RouteDeferred, Routes, http_send,  # noqa: E402
+                        searxng_search_url)
 from itv.telegram_workflow import KIND, queue_message  # noqa: E402
 from quota_router import fetch_usage, pick_quota  # noqa: E402
 from secrets_lib import DEFAULT_SECRETS, load_secret  # noqa: E402
@@ -939,7 +939,7 @@ def _searxng_problem(transport):
     """None when SearXNG answers as the pass needs it, else what is wrong. Not through `Routes`,
     which writes its usage ledger."""
     config = Config()
-    url = f"{config.searxng_url}?{urlencode({'q': 'test', 'format': 'json'})}"
+    url = searxng_search_url("test", config)
     try:
         response = transport("GET", url, {}, None, None, config.fetch_timeout_s,
                              config.max_response_bytes)

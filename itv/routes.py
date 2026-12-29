@@ -65,6 +65,7 @@ _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 class Config:
     """Caps are per UTC day unless named otherwise."""
     searxng_url: str = "http://127.0.0.1:8888/search"  # operator-set, so loopback is allowed
+    searxng_engines: tuple[str, ...] = ("duckduckgo", "google cse", "yahoo")
     searxng_requests_per_day: int = 200
     tavily_requests_per_day: int = 30
     tavily_credits_per_month: int = 900
@@ -372,6 +373,17 @@ def _results(route, data, limit):
     return {"route": route, "results": found[:limit]}
 
 
+def searxng_search_url(query, config=Config()):
+    """SearXNG JSON search URL with `config.searxng_engines` when set."""
+    params = {"q": query, "format": "json"}
+    raw = config.searxng_engines
+    items = raw.split(",") if isinstance(raw, str) else (raw or ())
+    engines = ",".join(part.strip() for part in items if str(part).strip())
+    if engines:
+        params["engines"] = engines
+    return f"{config.searxng_url}?{urlencode(params)}"
+
+
 # ---- routes ----
 
 class Routes:
@@ -412,12 +424,18 @@ class Routes:
 
     def search(self, query, max_results=5):
         max_results = max(1, min(max_results, 10))
-        return self._first([("searxng", lambda: self._searxng(query, max_results)),
-                            ("tavily", lambda: self._tavily(query, max_results))])
+        found = self._first([("searxng", lambda: self._searxng(query, max_results)),
+                             ("tavily", lambda: self._tavily(query, max_results))])
+        if found["route"] == "searxng" and not found["results"]:
+            try:
+                return self._tavily(query, max_results)
+            except (_Failed, TransportError):
+                return found
+        return found
 
     def _searxng(self, query, limit):
         self.ledger.reserve("searxng", requests_per_day=self.config.searxng_requests_per_day)
-        url = f"{self.config.searxng_url}?{urlencode({'q': query, 'format': 'json'})}"
+        url = searxng_search_url(query, self.config)
         data = _json_body(self._call("GET", url))
         found = _results("searxng", data, limit)
         if not found["results"] and data.get("unresponsive_engines"):

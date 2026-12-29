@@ -197,7 +197,10 @@ told.
 ### 4. Search: SearXNG
 
 The pass searches at `http://127.0.0.1:8888/search` and needs the JSON format. Nothing in this repo
-starts it. Without SearXNG or a Tavily key, research waits. These commands have not been run here:
+starts it. Without SearXNG or a Tavily key, research waits. By default each search request,
+including `itv_pilot.py check`, asks SearXNG for `duckduckgo`, `google cse` and `yahoo`
+(`engines=duckduckgo,google cse,yahoo`); no extra engine list is needed in `settings.yml`. These
+commands have not been run here:
 
 ```bash
 mkdir -p ~/.config/itv-searxng
