@@ -405,6 +405,16 @@ def _visible_text(page):
 
 # --- identity and primary evidence -----------------------------------------------------------
 
+def _is_github_api(url):
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return (parts.scheme.lower() == "https"
+            and (parts.hostname or "").lower() == "api.github.com"
+            and parts.port in (None, 443))
+
+
 class _Web:
     """`routes` with every failure sorted into missing or deferred, and pages remembered."""
 
@@ -420,7 +430,8 @@ class _Web:
     def _get(self, url, *, raw=False):
         """(text, source record) of a page, or _Missing, or _Deferred for a passing failure."""
         try:
-            page = self.routes.fetch(url)
+            page = (self.routes.fetch(url, exact=True) if _is_github_api(url)
+                    else self.routes.fetch(url))
         except UnsafeURL:
             raise _Missing(url) from None
         except RouteDeferred as error:

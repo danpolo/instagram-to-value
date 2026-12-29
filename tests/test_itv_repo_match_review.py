@@ -20,10 +20,11 @@ class Flaky(Web):
         super().__init__(*args, **kw)
         self.down = down
 
-    def fetch(self, url):
+    def fetch(self, url, *, exact=False):
         if any(part in url for part in self.down):
-            raise routes.RouteDeferred({"direct": "http_403", "jina": "timeout"})
-        return super().fetch(url)
+            raise routes.RouteDeferred(
+                {"direct": "http_403"} if exact else {"direct": "http_403", "jina": "timeout"})
+        return super().fetch(url, exact=exact)
 
 
 TWINS = {**_repo("alpha", "mintleaf", "# Mintleaf\nTidies markdown prose.\n"),

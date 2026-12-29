@@ -110,7 +110,7 @@ class Cloud(Web):
         elif url.startswith(f"{raw}{REPO}/{COMMIT}/"):
             text = files[url.removeprefix(f"{raw}{REPO}/{COMMIT}/")]
         else:
-            return super().fetch(url)
+            return super().fetch(url, exact=exact)
         return {"route": "direct", "url": url, "content_type": "text/plain", "text": text}
 
     def complete(self, prompt, schema):
@@ -515,7 +515,7 @@ class Recorded(Web):
         self.extract = recorded()
 
     def fetch(self, url, *, exact=False):
-        return super().fetch(url)
+        return super().fetch(url, exact=exact)
 
     def complete(self, prompt, schema):
         if "\nENTITY: " in prompt:

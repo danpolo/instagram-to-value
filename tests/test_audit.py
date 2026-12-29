@@ -63,11 +63,12 @@ class Web:
         found = next((v for k, v in self.searches.items() if k.lower() == query.lower()), [])
         return {"route": "searxng", "results": found}
 
-    def fetch(self, url):
+    def fetch(self, url, *, exact=False):
         self._check("fetch")
         self.fetched.append(url)
         if url not in self.pages:
-            raise routes.RouteDeferred({"direct": "http_404", "jina": "http_404"})
+            raise routes.RouteDeferred(
+                {"direct": "http_404"} if exact else {"direct": "http_404", "jina": "http_404"})
         return {"route": "direct", "url": url, **self.pages[url]}
 
     def complete(self, prompt, schema):
