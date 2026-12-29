@@ -34,12 +34,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 
 from itv import approval, change_plan
-from itv.audit import MATCHED_BY_NAME, is_sentence, latest_audit, links_repository
+from itv.audit import (MATCHED_BY_NAME, checked_again, is_sentence, latest_audit,
+                       links_repository)
 from itv.change_plan import PlanError, Source, Trial, Verified
 from itv.passive_trial import default_sessions
 from itv.records import Lifecycle, digest, identity_key, squash_name, utc_iso
 from itv.routes import RouteDeferred, UnsafeURL
 from itv.telegram_workflow import queue_message
+from itv.workflow_change import _plugin_traces
 
 NAMESPACE = "proposal"
 MAX_FILES, MAX_BYTES = 20, 60_000       # more than a card can show (approval.MAX_PARTS)
@@ -374,6 +376,24 @@ def _plugin_plan(source, entity_name, meta, warnings=()):
 
 # --- asking -----------------------------------------------------------------------------------
 
+def _since_check(registry, entity, created_at):
+    """True if a tool he has used may still be asked about: he asked for a new check of it, has
+    decided nothing since, and the card dates from that check."""
+    audit = latest_audit(registry, entity["id"])
+    return checked_again(registry, entity, audit) and created_at >= audit["at"]
+
+
+def _asked_before(registry, entity_id, plan_id):
+    """(already asked, the plan needs marking as new). A card from before a new check of a used
+    tool does not answer for it."""
+    with registry.transaction() as conn:
+        last = conn.execute("SELECT max(created_at) FROM approval WHERE plan_id = ?",
+                            (plan_id,)).fetchone()[0]
+    entity, audit = registry.get_entity(entity_id), latest_audit(registry, entity_id)
+    if not checked_again(registry, entity, audit):
+        return last is not None, False
+    return last is not None and last >= audit["at"], True
+
 _SAYS = {"no_recipe": "has no automatic recipe", "fetch_failed": "could not be fetched; retryable",
          "refused": "was refused"}
 
@@ -400,13 +420,13 @@ def _report(registry, entity_id, status, reason, now):
 def propose_change(registry, entity_id, *, routes, home=None, now=None):
     """Ask Dan once about installing a shortlisted entity, or say why there is nothing to ask."""
     now = now or datetime.now(timezone.utc)
-    with registry.transaction() as conn:
-        asked = conn.execute("SELECT 1 FROM approval WHERE plan_id = ?",
-                             (f"{NAMESPACE}:{entity_id}",)).fetchone()
+    asked, again = _asked_before(registry, entity_id, f"{NAMESPACE}:{entity_id}")
     if asked:
         return Outcome(entity_id, "already_proposed")
     try:
         plan = build_plan(registry, entity_id, routes=routes, home=home, now=now)
+        if again:
+            plan = _after_new_check(registry, plan, home)
         with registry.transaction():
             approval.propose(registry, plan, now=now)
             registry.set_state(NAMESPACE, f"outcome:{entity_id}",
@@ -420,6 +440,17 @@ def propose_change(registry, entity_id, *, routes, home=None, now=None):
     except PlanError as error:
         return _report(registry, entity_id, "refused", str(error), now)
     return Outcome(entity_id, "proposed")
+
+
+def _after_new_check(registry, plan, home):
+    """`plan` marked as asked after a new check, so it is a new version that says what he had
+    done. A plugin that is already there is not offered again."""
+    if _plugin_traces(Path.home() if home is None else Path(home), plan):
+        raise NoRecipe("it is already installed")
+    entity, audit = registry.get_entity(plan.entity_id), latest_audit(registry, plan.entity_id)
+    checked = datetime.fromisoformat(audit["at"].replace("Z", "+00:00"))
+    return replace(plan, title=f"{plan.title} · you had {entity['lifecycle'].lower()} it; checked"
+                               f" again {checked.astimezone(approval.LOCAL_ZONE):%d %b %Y %H:%M}")
 
 
 # --- acting on Dan's note ----------------------------------------------------------------------
@@ -574,7 +605,8 @@ def revise(registry, intents, *, home=None, now=None):
             try:
                 plan = change_plan.ChangePlan.from_json(row["plan_json"])
                 entity = registry.get_entity(plan.entity_id)
-                if not entity or entity["lifecycle"] != Lifecycle.UNTRIED:
+                if not entity or (entity["lifecycle"] != Lifecycle.UNTRIED
+                                  and not _since_check(registry, entity, row["created_at"])):
                     raise Refused("That entry was merged, tried or decided since.")
                 approval.propose(registry, revise_plan(plan, note, version, home=home), now=now)
                 outcome = "revised"
@@ -641,7 +673,8 @@ def ask_anew(registry, intent, *, home=None, now=None):
             try:
                 plan = change_plan.ChangePlan.from_json(rows[0]["plan_json"])
                 entity = registry.get_entity(plan.entity_id)
-                if not entity or entity["lifecycle"] != Lifecycle.UNTRIED:
+                if not entity or (entity["lifecycle"] != Lifecycle.UNTRIED
+                                  and not _since_check(registry, entity, rows[0]["created_at"])):
                     raise Refused("That entry was merged, tried or decided since.")
                 approval.propose(registry, _as_of_today(registry, plan, version, home), now=now)
                 outcome = "proposed"

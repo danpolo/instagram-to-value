@@ -92,6 +92,10 @@ def _israel(stamp):
     return f"{datetime.fromisoformat(stamp).astimezone(_ISRAEL):%Y-%m-%d %H:%M} Israel time"
 
 
+def _day(stamp):
+    return f"{datetime.fromisoformat(stamp.replace('Z', '+00:00')).astimezone(_ISRAEL):%d %b %Y}"
+
+
 def _failed(found):
     """"failed 3 times (KeyError at a.py:1)" """
     times = f"{found['tries']} time{'' if found['tries'] == 1 else 's'}"
@@ -112,14 +116,36 @@ def _approvals(registry):
             " (SELECT max(version) FROM approval WHERE plan_id = a.plan_id) ORDER BY id")]
 
 
+def _result(disposition, reasons):
+    return f"{disposition.replace('_', ' ')}. {'; '.join(reasons)}"[:600]
+
+
+def _checked_again(entity, found):
+    """The end of a new check of a used tool: what he did with it, the result, what changed."""
+    used = found["findings"]["used"]
+    previous = used["previous"]
+    now = found["disposition"], found["findings"]["verdict"]["reasons"]
+    lines = [f"Checked {entity['display_name']} again. You had {used['status'].lower()} it "
+             f"({_day(used['since'])}).", f"Now: {_result(*now)}"]
+    if previous:
+        was = previous["disposition"], previous["reasons"]
+        lines.append(f"Same result as the check of {_day(previous['at'])}." if was == now else
+                     f"Changed since the check of {_day(previous['at'])}, which said: "
+                     f"{_result(*was)}")
+    return "\n".join(lines)
+
+
 def _to_propose(registry):
     """[(entity, its last proposal outcome)] for every shortlisted change not asked about yet.
-    A tool that a decided post names is not proposed."""
-    asked = {row["entity_id"] for row in _approvals(registry)}
+    A tool that a decided post names is not proposed. A tool he has used is proposed only on a
+    new check he asked for, and a card from before that check does not count as asked."""
+    carded = {}
+    for row in _approvals(registry):
+        carded[row["entity_id"]] = max(row["created_at"], carded.get(row["entity_id"], ""))
     closed = references.closed(registry)
     with registry.transaction() as conn:
-        asked |= {row["entity_id"] for row in conn.execute("SELECT entity_id, post_id FROM entity_save")
-                  if row["post_id"] in closed}
+        asked = {row["entity_id"] for row in conn.execute("SELECT entity_id, post_id FROM entity_save")
+                 if row["post_id"] in closed}
         ever = [row[0] for row in conn.execute(
             "SELECT DISTINCT entity_id FROM audit WHERE disposition = 'shortlist'")]
     current = [last for last in (audit.latest_audit(registry, e) for e in ever)
@@ -127,7 +153,13 @@ def _to_propose(registry):
     found = []
     for entity_id in (last["entity_id"] for last in sorted(current, key=lambda last: last["id"])):
         entity = registry.get_entity(entity_id)
-        if entity_id in asked or not entity or entity["lifecycle"] != Lifecycle.UNTRIED:
+        if entity_id in asked or not entity:
+            continue
+        found_by = audit.latest_audit(registry, entity_id)
+        again = audit.checked_again(registry, entity, found_by)
+        if not again and (entity["lifecycle"] != Lifecycle.UNTRIED or entity_id in carded):
+            continue
+        if again and carded.get(entity_id, "") >= found_by["at"]:
             continue
         last = proposal.last_outcome(registry, entity_id)
         if (last and last["status"] in ("no_recipe", "refused")
@@ -624,7 +656,8 @@ class Pass:
                 continue                # a given-up pick is told by `tell_given_up`
             if "asked" in (intent["result"] or {}):
                 continue                # nothing was researched; `ask_used` told him
-            entity = self.registry.get_entity(intent["payload"]["entity_id"])
+            entity = self.registry.get_entity((intent["result"] or {}).get("entity_id")
+                                              or intent["payload"]["entity_id"])
             found = entity and audit.latest_audit(self.registry, entity["id"])
             if not found:       # merged away; the survivor's own audit has the details
                 url = self.registry.get_post(intent["payload"]["post_id"])["canonical_url"]
@@ -635,6 +668,9 @@ class Pass:
                                          else "It was not researched separately."))
                 continue
             reasons = found["findings"]["verdict"]["reasons"]
+            if intent["payload"].get("revisit") and found["findings"].get("used"):
+                self.tell(f"picked:{intent['key']}", _checked_again(entity, found))
+                continue
             self.tell(f"picked:{intent['key']}",
                       f"Researched your pick {entity['display_name']}: "
                       f"{found['disposition'].replace('_', ' ')}\n{'; '.join(reasons)}"[:1000])

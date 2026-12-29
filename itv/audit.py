@@ -180,10 +180,44 @@ def latest_audit(registry, entity_id, *, researched=None):
             continue
         address = audit["findings"].get("basis", {}).get("identity")
         if not own or address in own:
-            return audit
+            break
         if not address:
             unaddressed = unaddressed or audit
-    return unaddressed
+    else:
+        return unaddressed
+    if researched is None and not audit["findings"].get("researched"):
+        # A merge can bring a later note that only says "already ..."; the new check stands.
+        checked = latest_audit(registry, entity_id, researched=True)
+        if checked and checked_again(registry, entity, checked):
+            return checked
+    return audit
+
+
+def checked_again(registry, entity, audit):
+    """True if `audit` is a new check Dan asked for of a tool he had used, and he has not
+    decided anything else about that tool since."""
+    used = audit and audit["findings"].get("used")
+    if not entity or not used or entity["lifecycle"] != used["status"]:
+        return False
+    with registry.transaction() as conn:
+        return not conn.execute(        # a merge repeats a decision, it is not a new one
+            "SELECT 1 FROM entity_event WHERE entity_id = ? AND id > ? AND from_status != to_status"
+            " AND reason NOT LIKE 'merged %'", (entity["id"], used["after"])).fetchone()
+
+
+def _used(registry, entity, last, key):
+    """What a new check of a used tool keeps: Dan's decision, and the result it had before."""
+    before = last and last["findings"].get("used")
+    if before and before["key"] == key:     # the same request, run again after a crash
+        return before
+    with registry.transaction() as conn:
+        since = conn.execute("SELECT at FROM entity_event WHERE entity_id = ?"
+                             " ORDER BY id DESC LIMIT 1", (entity["id"],)).fetchone()["at"]
+        after = conn.execute("SELECT max(id) FROM entity_event").fetchone()[0]
+    previous = last and {"at": last["at"], "disposition": last["disposition"],
+                         "reasons": last["findings"]["verdict"]["reasons"]}
+    return {"key": key, "status": entity["lifecycle"], "since": since, "after": after,
+            "previous": previous}
 
 
 def _words(text):
@@ -304,8 +338,10 @@ class _Setup:
                    for r in self.rows(wp.OS_SERVER))
 
 
-def _owned(entity, setup):
-    if entity["lifecycle"] != Lifecycle.UNTRIED:
+def _owned(entity, setup, again=False):
+    """Why there is nothing to install. `again`: a new check Dan asked for, judged like an
+    unused tool, so only what is really installed counts."""
+    if not again and entity["lifecycle"] != Lifecycle.UNTRIED:
         return f"already {entity['lifecycle'].lower()}"
     if setup.installed(entity["display_name"]):
         return "already installed"
@@ -348,8 +384,8 @@ def _trigger(last, basis, now, revisit):
     return ""
 
 
-def _owned_disposition(entity, setup):
-    reason = _owned(entity, setup)
+def _owned_disposition(entity, setup, again=False):
+    reason = _owned(entity, setup, again)
     if reason == "already installed":
         inst = setup.installed(entity["display_name"])
         if inst and setup.state(inst[0], inst[1][wp.COLUMNS[inst[0]][0]]) != "fresh":
@@ -362,7 +398,11 @@ def _decide(registry, entity, setup, now, *, revisit="", picked=False):
     asked = bool(revisit or picked)
     # What Dan has tried, adopted or rejected is judged by that, unless Dan asks again.
     used = not asked and entity["lifecycle"] != Lifecycle.UNTRIED
-    last = None if used else latest_audit(registry, entity["id"], researched=True)
+    last = latest_audit(registry, entity["id"], researched=True)
+    if used:
+        if checked_again(registry, entity, last):
+            return "reuse", "", last        # his new check is not written over
+        last = None
     if last:
         basis = _basis(registry, entity, setup, last["findings"]["basis"]["revisits"])
         trigger = _trigger(last, basis, now, revisit)
@@ -1337,9 +1377,10 @@ def _supported(setup, text):
             if any(_says(w, text) for w in _HARNESS_WORDS.get(h, (h.lower(),)))]
 
 
-def _verdict(entity, setup, now, identity, upstream, facts, fit, claims, citations, text):
+def _verdict(entity, setup, now, identity, upstream, facts, fit, claims, citations, text,
+             again=False):
     """(disposition, reasons). Only code decides this."""
-    owned = _owned(entity, setup)
+    owned = _owned(entity, setup, again)
     if owned:
         return "no_action", [owned]
     if identity["status"] != "verified":
@@ -1436,7 +1477,7 @@ def _research(registry, entity, setup, routes, now, *, trigger, revisit, last):
             if action == "reuse":
                 audit = merged or latest_audit(registry, entity_id)
                 return Outcome(entity_id, "reused", audit and audit["disposition"])
-            last = merged
+            last = merged or last        # the result he had before is still the one to compare
             revisits = set(last["findings"]["basis"]["revisits"] if last else ()) | {revisit} - {""}
 
     upstream, pages, unchecked = _gather(web, identity)
@@ -1455,8 +1496,13 @@ def _research(registry, entity, setup, routes, now, *, trigger, revisit, last):
     incompatible = _incompatible(entity, setup, text)
     fit = {"harnesses": _supported(setup, text), "overlap": overlaps, "risks": risks[:5],
            "incompatible": incompatible and incompatible[0]}
+    used = None
+    if revisit and entity["lifecycle"] != Lifecycle.UNTRIED:
+        used = _used(registry, entity, last, revisit)
+        # A card made from here on pins today's files, not those of an earlier card.
+        registry.set_state("proposal", f"pin:{entity['id']}", None)
     disposition, reasons = _verdict(entity, setup, now, identity, upstream, facts, fit, checked,
-                                    citations, text)
+                                    citations, text, bool(used))
 
     alternatives = [{"name": n, "source": "workflow profile"} for n in overlaps]
     alternatives += [{"name": n, "source": pages[0][0]} for n in answer["alternatives"]
@@ -1482,6 +1528,7 @@ def _research(registry, entity, setup, routes, now, *, trigger, revisit, last):
         "claims": checked,
         "fit": fit,
         "verdict": {"disposition": disposition, "reasons": reasons, "citations": citations},
+        **({"used": used} if used else {}),
     }
     _store(registry, entity["id"], now=now, trigger=trigger, disposition=disposition,
            findings=findings, facts=facts, alternatives=alternatives,
@@ -1588,7 +1635,11 @@ def _post_disposition(registry, post_id, outcomes, offered):
     found = []
     for entity_id, status in {o.entity_id: o.status for o in outcomes}.items():
         entity, audit = registry.get_entity(entity_id), latest_audit(registry, entity_id)
-        if entity and status == "failed":
+        if entity and status != "failed" and checked_again(registry, entity, audit):
+            # A post still says what he did with it; the new result was told to him.
+            found.append((_RANK.index("no_action"), "no_action",
+                          f"{entity['display_name']}: already {entity['lifecycle'].lower()}"[:200]))
+        elif entity and status == "failed":
             found.append((_RANK.index("unresolved"), "unresolved",
                           f"{entity['display_name']}: could not be researched (see status)"[:200]))
         elif entity and audit:
@@ -1630,8 +1681,9 @@ def rejudge_setup(registry, *, profile_text, now=None):
         fit, verdict = findings["fit"], findings["verdict"]
         supported = [h for h in fit["harnesses"] if h not in setup.absent]
         disposition, reasons = last["disposition"], verdict["reasons"]
-        if _owned(entity, setup):           # the profile may have found the tool itself, too
-            disposition, reason = _owned_disposition(entity, setup)
+        again = checked_again(registry, entity, last)
+        if _owned(entity, setup, again):    # the profile may have found the tool itself, too
+            disposition, reason = _owned_disposition(entity, setup, again)
             reasons, facts = [reason], setup.facts(entity)
         elif disposition == "compare":
             reasons = [r for r in reasons
@@ -1691,11 +1743,13 @@ def run_requests(registry, *, routes, profile_text, now=None, probe=None, home=N
         if not registry.claim_intent(intent["key"]):
             continue
         item = f"pick:{intent['key']}"
+        revisit = intent["payload"].get("revisit", "")
         entity = registry.get_entity(intent["payload"]["entity_id"])
+        if not entity and revisit:          # he asked for this one: check what it became
+            entity = registry.survivor(intent["payload"]["entity_id"])
         if not entity:
             registry.settle_intent(intent["key"], "failed", {"error": "entity was merged"})
             continue
-        revisit = intent["payload"].get("revisit", "")
         if not revisit and entity["lifecycle"] != Lifecycle.UNTRIED:
             with registry.transaction():
                 ask_used(registry, intent["payload"]["post_id"], entity, now=now)
@@ -1727,5 +1781,7 @@ def run_requests(registry, *, routes, profile_text, now=None, probe=None, home=N
                 registry.settle_intent(intent["key"], "failed", {"error": outcome.reason})
                 registry.settle_intent(intent["key"], "pending")
         else:
-            registry.settle_intent(intent["key"], "done", {"disposition": outcome.disposition})
+            registry.settle_intent(intent["key"], "done", {
+                "disposition": outcome.disposition,
+                **({"entity_id": outcome.entity_id} if revisit else {})})
     return outcomes

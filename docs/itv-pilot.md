@@ -81,11 +81,16 @@ shortlisted. Its card says so in the first risk line: check that it is the one y
 A pick list button queues research. For a tool you have tried, adopted or rejected it asks instead:
 what you did with it and when, the last check's result and date, and two buttons.
 
-- **Check again** queues a new check. Your earlier decision stays on record.
+- **Check again** queues a new check. Its result is judged as for a tool you never used, and the
+  message says what you had done, the new result and whether it changed. A shortlisted result gets
+  an approval card like any other. A tool that is installed is not offered again. Your earlier
+  decision stays on record.
 - **Leave it** ends the pick. Nothing is checked or changed.
 
-Nothing is researched until you answer, and the question is not repeated. It expires after 14 days.
-If what you did with the tool changes meanwhile, the old buttons do nothing: pick it again.
+Nothing is researched until you answer, and an open question is not repeated. It expires after 14
+days. After an answer, an expiry or a finished check, picking the tool again asks again. Only the
+newest question's buttons work. Posts naming the tool still say "already rejected" (or tried,
+adopted).
 
 ## Notes on a card
 

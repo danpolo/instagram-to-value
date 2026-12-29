@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import itv_pilot  # noqa: E402
 from itv import audit  # noqa: E402
-from itv.records import Lifecycle  # noqa: E402
+from itv.records import Lifecycle, PointerCandidate  # noqa: E402
 from itv.telegram_workflow import build_consumer  # noqa: E402
 from test_approval import CHAT, Api  # noqa: E402
 from test_audit import (NOW, PROFILE, Web, post_of, reg, repo_pages,  # noqa: E402,F401
@@ -137,7 +137,10 @@ def test_check_again_does_a_new_check(reg, chat):
 
     assert (outcome.status, outcome.trigger) == ("researched", "revisit")
     assert found.prompts and len(audits(reg)) == count + 1
-    assert chat.texts()[-1].startswith("Researched your pick oak-tool: no action")
+    assert chat.texts()[-1] == (
+        "Checked oak-tool again. You had rejected it (15 Dec 2026).\n"
+        "Now: shortlist. verified upstream, fits the current setup, no counter-claim\n"
+        "Same result as the check of 15 Dec 2026.")
     assert reg.get_entity(entity_id)["lifecycle"] == Lifecycle.REJECTED
     assert rows(reg, "SELECT id FROM approval") == []
 
@@ -295,3 +298,204 @@ def test_an_untried_tool_on_the_same_list_goes_on_as_before(reg, chat):
 
     assert chat.texts()[-1] == "Queued for research: elm-tool"
     assert [i["key"] for i in requests(reg)] == [f"audit_request:{post_id}:{untried}"]
+
+
+# --- the new check says something -------------------------------------------------------------
+
+def recheck(chat, post_id, entity_id, found=None, **kw):
+    """Pick a used tool, say "Check again", run the pass. Returns its outcome."""
+    chat.pick(post_id, entity_id)
+    chat.tap(chat.buttons()["Check again"])
+    _, [outcome] = chat.pass_(found, **kw)
+    return outcome
+
+
+def archived():
+    return Web(repo_pages("oak-tool", README, archived=True), repo_search("oak-tool"),
+               {"oak-tool": ANSWER})
+
+
+@pytest.mark.parametrize("status", USED)
+def test_the_new_verdict_is_that_of_an_unused_tool(reg, chat, status):
+    post_id, entity_id = tool(reg, chat, status=status)
+
+    outcome = recheck(chat, post_id, entity_id)
+
+    assert outcome.disposition == "shortlist"
+    assert f"You had {status.lower()} it (15 Dec 2026)." in chat.texts()[-1]
+    assert reg.get_entity(entity_id)["lifecycle"] == status
+
+
+def test_a_changed_result_says_what_it_was(reg, chat):
+    post_id, entity_id = tool(reg, chat)
+
+    recheck(chat, post_id, entity_id, archived())
+
+    assert chat.texts()[-1] == (
+        "Checked oak-tool again. You had rejected it (15 Dec 2026).\n"
+        "Now: no action. upstream is archived\n"
+        "Changed since the check of 15 Dec 2026, which said: shortlist. verified upstream, fits "
+        "the current setup, no counter-claim")
+
+
+def test_a_first_check_compares_with_nothing(reg, chat):
+    post_id, entity_id = tool(reg, chat, checked=False)
+
+    recheck(chat, post_id, entity_id)
+
+    assert chat.texts()[-1] == (
+        "Checked oak-tool again. You had rejected it (15 Dec 2026).\n"
+        "Now: shortlist. verified upstream, fits the current setup, no counter-claim")
+
+
+def test_an_installed_tool_is_not_offered_again(reg, chat):
+    post_id, entity_id = tool(reg, chat, status=Lifecycle.ADOPTED)
+    row = "| OmniRoute | - | 1.2.0 | active |"
+    profile = PROFILE.replace(
+        row, f"| oak-tool | - | 1.0 | active | notes | probe | 2026-12-15 |\n{row}")
+    chat.pick(post_id, entity_id)
+    chat.tap(chat.buttons()["Check again"])
+
+    [outcome] = audit.run_requests(reg, routes=web(), profile_text=profile, now=NOW)
+
+    assert (outcome.disposition, outcome.reason) == ("no_action", "already installed")
+    assert itv_pilot._to_propose(reg) == []
+
+
+def proposed(reg):
+    return [e["id"] for e, _ in itv_pilot._to_propose(reg)]
+
+
+def test_a_shortlisted_new_check_is_proposed_and_survives_what_comes_next(reg, chat):
+    post_id, entity_id = tool(reg, chat)
+    recheck(chat, post_id, entity_id)
+    assert proposed(reg) == [entity_id]
+
+    later = post_of(reg, "oak-tool", ordinal=902)
+    result = audit.audit_post(reg, later, routes=web(), profile_text=PROFILE,
+                              now=NOW + timedelta(days=1))
+    chat.pass_()
+    other = reg.upsert_entity(PointerCandidate("OakTool")).id
+    reg.confirm_merge(entity_id, other, actor="t", reason="same tool")
+    audit.rejudge_setup(reg, profile_text=PROFILE, now=NOW + timedelta(days=1))
+
+    assert (result.disposition, reg.get_post(later)["disposition_reason"]) == (
+        "no_action", "oak-tool: already rejected")
+    assert audit.latest_audit(reg, entity_id)["disposition"] == "shortlist"
+    assert proposed(reg) == [entity_id]
+
+
+def test_a_later_decision_ends_the_new_result(reg, chat):
+    post_id, entity_id = tool(reg, chat)
+    recheck(chat, post_id, entity_id)
+
+    reg.set_lifecycle(entity_id, Lifecycle.TRIED, actor="t", reason="test", at=NOW)
+    later = post_of(reg, "oak-tool", ordinal=902)
+    audit.audit_post(reg, later, routes=web(), profile_text=PROFILE, now=NOW)
+
+    assert proposed(reg) == []
+    assert audit.latest_audit(reg, entity_id)["disposition"] == "no_action"
+
+
+def test_the_message_survives_a_crash_and_a_merge(reg, chat):
+    post_id, entity_id = tool(reg, chat)
+    chat.pick(post_id, entity_id)
+    chat.tap(chat.buttons()["Check again"])
+    [intent] = requests(reg)
+    audit.run_requests(reg, routes=web(), profile_text=PROFILE, now=NOW + timedelta(hours=1))
+    with reg.transaction() as conn:       # as if the process ended before settling the request
+        conn.execute("UPDATE outbox SET state = 'in_flight' WHERE intent_key = ?",
+                     (intent["key"],))
+
+    chat.pass_()
+
+    assert chat.texts()[-1].startswith("Checked oak-tool again. You had rejected it")
+    assert chat.texts()[-1].endswith("Same result as the check of 15 Dec 2026.")
+
+
+def test_a_merge_before_the_pass_still_reports(reg, chat):
+    post_id, entity_id = tool(reg, chat)
+    chat.pick(post_id, entity_id)
+    chat.tap(chat.buttons()["Check again"])
+    keep = reg.upsert_entity(PointerCandidate("OakTool")).id
+    reg.confirm_merge(keep, entity_id, actor="t", reason="same tool")
+
+    chat.pass_()
+
+    assert chat.texts()[-1].startswith("Checked ")
+    assert "You had rejected it" in chat.texts()[-1]
+
+
+# --- picking again is never a dead end ---------------------------------------------------------
+
+def questions(chat):
+    return sum("Check it again?" in t for t in chat.texts())
+
+
+@pytest.mark.parametrize("end", ["leave", "expiry", "checked"])
+def test_picking_again_asks_again(reg, chat, end):
+    post_id, entity_id = tool(reg, chat)
+    chat.pick(post_id, entity_id)
+    old = chat.buttons()
+    if end == "leave":
+        chat.tap(old["Leave it"])
+    elif end == "expiry":
+        chat.now += timedelta(days=13)          # the pick list itself lasts 14 days
+        post_id = post_of(reg, "oak-tool", ordinal=903)
+        chat.offer(post_id, entity_id)
+        chat.now += timedelta(days=2)
+    else:
+        chat.tap(old["Check again"])
+        chat.pass_()
+    count, queued = questions(chat), len(requests(reg))
+
+    chat.pick(post_id, entity_id)
+    chat.pick(post_id, entity_id)
+
+    assert questions(chat) == count + 1
+    chat.tap(old["Check again"])
+    assert len(requests(reg)) == queued
+    chat.tap(chat.buttons()["Check again"])
+    assert len(requests(reg)) == queued + 1
+
+
+def test_a_button_without_the_question_number_does_nothing(reg, chat):
+    post_id, entity_id = tool(reg, chat)
+    chat.pick(post_id, entity_id)
+    data = chat.buttons()["Check again"].split(":")
+    forged = [":".join(data[:4] + [data[5]]), ":".join(data[:4] + ["9", "yes"])]
+
+    for tap in forged:
+        chat.tap(tap)
+
+    assert requests(reg) == []
+
+
+def test_a_queued_check_is_still_queued_after_a_merge(reg, chat):
+    post_id, entity_id = tool(reg, chat)
+    chat.pick(post_id, entity_id)
+    chat.tap(chat.buttons()["Check again"])
+    keep = reg.upsert_entity(PointerCandidate("OakTool")).id
+    reg.confirm_merge(keep, entity_id, actor="t", reason="same tool")
+    later = post_of(reg, "OakTool", ordinal=902)
+    chat.offer(later, keep)
+
+    chat.pick(later, keep)
+
+    assert questions(chat) == 1 and len(requests(reg)) == 1
+
+
+def test_a_check_that_merges_two_entries_keeps_the_earlier_result(reg, chat):
+    _, entity_id = tool(reg, chat)                  # oak-tool, checked and rejected
+    later = post_of(reg, "Oak", ordinal=902,        # the same repository under another name
+                    summary="Oak: https://github.com/acme/oak-tool")
+    other = reg.find_entity("Oak", "tool")
+    assert other and other["id"] != entity_id
+    reg.set_lifecycle(other["id"], Lifecycle.REJECTED, actor="t", reason="test", at=NOW)
+    reg.add_intent("audit_request:x", "audit_request",
+                   {"post_id": later, "entity_id": other["id"], "revisit": "x"})
+
+    _, [outcome] = chat.pass_()
+
+    assert outcome.entity_id == entity_id
+    assert "Same result as the check of 15 Dec 2026." in chat.texts()[-1]

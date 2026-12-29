@@ -414,3 +414,71 @@ def test_real_captions_as_evidence_still_make_a_card(registry, home):
         failed += run(registry, entity, Web(SKILL_REPO), home).status != "proposed"
     print(f"captions={len(captions)} not_proposed={failed}")
     assert failed == 0
+
+
+# --- a new check of a tool Dan had used --------------------------------------------------------
+
+def rechecked(registry, entity, *, status="Rejected", at="2026-12-21T08:00:00Z"):
+    """As a "Check again" leaves it: Dan's decision, then a newer shortlist that records it."""
+    registry.set_lifecycle(entity, status, actor="t", reason="test", at=at)
+    with registry.transaction() as conn:
+        event = conn.execute("SELECT max(id) FROM entity_event").fetchone()[0]
+        found = dict(conn.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 1").fetchone())
+        findings = json.loads(found["findings_json"])
+        findings["used"] = {"key": "k", "status": status, "since": at, "after": event,
+                            "previous": None}
+        conn.execute(
+            "INSERT INTO audit (audit_key, entity_id, at, disposition, findings_json,"
+            " alternatives_json) VALUES (?, ?, '2026-12-22T08:00:00Z', 'shortlist', ?, ?)",
+            (f"{entity}:again", entity, canonical_json(findings), found["alternatives_json"]))
+
+
+def test_a_used_tool_shortlisted_on_a_new_check_gets_a_new_card(registry, home):
+    entity = audited(registry)
+    proposal.propose_change(registry, entity, routes=Web(SKILL_REPO), home=home,
+                            now=datetime(2026, 12, 20, 9, 0, tzinfo=timezone.utc))
+    rechecked(registry, entity)
+
+    outcome = run(registry, entity, Web(SKILL_REPO), home)
+    again = run(registry, entity, Web(SKILL_REPO), home)
+
+    assert (outcome.status, again.status) == ("proposed", "already_proposed")
+    assert max(row["version"] for row in approvals(registry)) == 2
+    assert "you had rejected it" in messages(registry)[-1]
+
+
+def test_an_installed_plugin_is_not_offered_again(registry, home):
+    entity = audited(registry)
+    rechecked(registry, entity)
+    records = home / ".claude/plugins"
+    records.mkdir(parents=True)
+    plugin = json.loads(MARKET)["plugins"][0]["name"]
+    (records / "installed_plugins.json").write_text(
+        json.dumps({"plugins": {f"{plugin}@{json.loads(MARKET)['name']}": []}}))
+
+    outcome = run(registry, entity, Web(PLUGIN_REPO), home)
+
+    assert (outcome.status, approvals(registry)) == ("no_recipe", [])
+    assert "already installed" in outcome.reason
+
+
+def test_a_note_on_a_card_of_a_new_check_is_acted_on(registry, home):
+    entity = audited(registry)
+    rechecked(registry, entity)
+    run(registry, entity, Web(SKILL_REPO), home)
+    [row] = [r for r in approvals(registry) if r["scope"] == "persistent_apply"]
+    registry.add_intent("note", "plan_revision", {
+        "plan_id": row["plan_id"], "version": row["version"], "scope": row["scope"],
+        "note": "2 sessions"})
+
+    outcome = proposal.revise(registry, registry.intents(kind="plan_revision"), home=home, now=NOW)
+
+    assert outcome == "revised"
+
+    registry.set_lifecycle(entity, "Tried", actor="t", reason="test")
+    registry.add_intent("note2", "plan_revision", {
+        "plan_id": row["plan_id"], "version": row["version"] + 1, "scope": row["scope"],
+        "note": "3 sessions"})
+    later = proposal.revise(registry, [i for i in registry.intents(kind="plan_revision")
+                                       if i["key"] == "note2"], home=home, now=NOW)
+    assert later == "refused"

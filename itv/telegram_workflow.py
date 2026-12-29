@@ -94,14 +94,18 @@ def _last_event(registry, entity_id):
 
 
 def _recheck_queued(registry, entity_id):
-    return any(i["payload"].get("revisit") and i["payload"]["entity_id"] == entity_id
+    def is_it(queued):              # it may have been merged into this one since
+        return queued == entity_id or (registry.survivor(queued) or {}).get("id") == entity_id
+
+    return any(i["payload"].get("revisit") and is_it(i["payload"]["entity_id"])
                for state in ("pending", "in_flight", "uncertain")
                for i in registry.intents(state=state, kind="audit_request"))
 
 
 def ask_used(registry, post_id, entity, *, now):
-    """Ask whether a used tool Dan picked should be checked again. One open question per tool,
-    and one per pick and lifecycle change. Returns what to tell him about the tap."""
+    """Ask whether a used tool Dan picked should be checked again. One open question per tool;
+    once it is answered, expired or overtaken, the next pick asks a new one. Each question has
+    its own number, so an earlier one's buttons do nothing. Returns what to tell him."""
     entity_id, name = entity["id"], entity["display_name"]
     with registry.transaction():
         if _recheck_queued(registry, entity_id):
@@ -119,14 +123,14 @@ def ask_used(registry, post_id, entity, *, now):
             reasons = "; ".join(last["findings"]["verdict"]["reasons"])
             checked = (f"Last check {_day(last['at'])}: "
                        f"{last['disposition'].replace('_', ' ')}. {reasons}")[:600]
-        data = f"used:{entity_id}:{post_id}:{event['id']}"
-        if not queue_message(
-                registry, f"used:{post_id}:{entity_id}:{event['id']}",
-                f"{name}: already {status} ({_day(event['at'])}).\n{checked}\nCheck it again?",
-                [[("Check again", f"{data}:yes"), ("Leave it", f"{data}:no")]]):
-            return f"You were already asked about {name}. Nothing changed."
+        number = asked["number"] + 1 if asked else 1
+        data = f"used:{entity_id}:{post_id}:{event['id']}:{number}"
+        queue_message(
+            registry, f"used:{post_id}:{entity_id}:{event['id']}:{number}",
+            f"{name}: already {status} ({_day(event['at'])}).\n{checked}\nCheck it again?",
+            [[("Check again", f"{data}:yes"), ("Leave it", f"{data}:no")]])
         registry.set_state(NAMESPACE, state_key, {
-            "post_id": post_id, "event": event["id"], "answer": "",
+            "post_id": post_id, "event": event["id"], "number": number, "answer": "",
             "expires_at": utc_iso(now + PROMPT_TTL)})
     return f"{name}: already {status}"
 
@@ -301,16 +305,18 @@ class Consumer:
 
     def _on_used(self, rest):
         parts = rest.split(":")
-        if (len(parts) != 4 or parts[3] not in ("yes", "no")
-                or not all(p.isdigit() for p in parts[:3])):
+        if (len(parts) != 5 or parts[4] not in ("yes", "no")
+                or not all(p.isdecimal() for p in parts[:4])):
             return "That choice is not on offer. Nothing changed."
-        entity_id, post_id, event_id = map(int, parts[:3])
+        entity_id, post_id, event_id, number = map(int, parts[:4])
+        choice = parts[4]
         entity = self.registry.get_entity(entity_id)
         if not entity:
             return "That entry was merged or removed. Nothing changed."
         state_key = f"prompt:used:{entity_id}"
         asked = self.registry.get_state(NAMESPACE, state_key)
-        if not asked or (asked["post_id"], asked["event"]) != (post_id, event_id):
+        if not asked or (asked["post_id"], asked["event"], asked["number"]) != (
+                post_id, event_id, number):
             return "A newer question replaced this one. Nothing changed."
         if asked["answer"]:
             return "Already answered. Nothing changed."
@@ -319,9 +325,9 @@ class Consumer:
         name, status = entity["display_name"], entity["lifecycle"].lower()
         if _last_event(self.registry, entity_id)["id"] != event_id:
             return f"{name} has changed since this was asked. Nothing changed."
-        self.registry.set_state(NAMESPACE, state_key, asked | {"answer": parts[3]})
-        key = f"used:{post_id}:{entity_id}:{event_id}"
-        if parts[3] == "yes":
+        self.registry.set_state(NAMESPACE, state_key, asked | {"answer": choice})
+        key = f"used:{post_id}:{entity_id}:{event_id}:{number}"
+        if choice == "yes":
             self.registry.add_intent(
                 f"audit_request:{key}", "audit_request",
                 {"post_id": post_id, "entity_id": entity_id, "revisit": key})

@@ -748,6 +748,13 @@ class Registry:
             conn.execute("UPDATE OR IGNORE entity SET canonical_key = ? WHERE id = ?",
                          (key, entity_id))
 
+    def survivor(self, entity_id):
+        """The entity a merged one went into, or None."""
+        with self.transaction() as conn:
+            row = conn.execute("SELECT kept_id FROM entity_merge WHERE dropped_id = ?",
+                               (entity_id,)).fetchone()
+        return self.get_entity(row["kept_id"]) if row else None
+
     # --- saves, claims, lifecycle ------------------------------------------------------------
 
     def link_save(self, entity_id, post_id, snippet="", *, evidence_id=None):

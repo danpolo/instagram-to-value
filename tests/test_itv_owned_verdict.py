@@ -136,7 +136,7 @@ def test_a_requested_new_check_researches_a_used_tool(reg):
     [outcome] = audit.run_requests(reg, routes=found, profile_text=PROFILE,
                                    now=NOW + AGES["stale"])
 
-    assert (outcome.status, outcome.disposition) == ("researched", "no_action")
+    assert (outcome.status, outcome.disposition) == ("researched", "compare")   # stale setup
     assert found.prompts
 
 
