@@ -359,17 +359,21 @@ def _owned_disposition(entity, setup):
 
 def _decide(registry, entity, setup, now, *, revisit="", picked=False):
     """(action, trigger, last researched audit): action is research, reuse or mark."""
-    last = latest_audit(registry, entity["id"], researched=True)
+    asked = bool(revisit or picked)
+    # What Dan has tried, adopted or rejected is judged by that, unless Dan asks again.
+    used = not asked and entity["lifecycle"] != Lifecycle.UNTRIED
+    last = None if used else latest_audit(registry, entity["id"], researched=True)
     if last:
         basis = _basis(registry, entity, setup, last["findings"]["basis"]["revisits"])
         trigger = _trigger(last, basis, now, revisit)
         return ("research" if trigger else "reuse"), trigger, last
-    if revisit or picked:
+    if asked:
         return "research", "revisit" if revisit else "picked", None
     if _owned(entity, setup):
         prior = latest_audit(registry, entity["id"])
-        expected, _ = _owned_disposition(entity, setup)
-        if prior and (prior["disposition"] == "no_action" or prior["disposition"] == expected):
+        expected, reason = _owned_disposition(entity, setup)
+        if prior and prior["disposition"] in ("no_action", expected) and (
+                not used or prior["findings"]["verdict"]["reasons"] == [reason]):
             return "reuse", "", prior
         return "mark", "", None
     return "research", "new", None
