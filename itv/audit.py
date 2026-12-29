@@ -408,11 +408,11 @@ def _visible_text(page):
 def _is_github_api(url):
     try:
         parts = urlsplit(url)
+        return (parts.scheme.lower() == "https"
+                and (parts.hostname or "").lower() == "api.github.com"
+                and parts.port in (None, 443))
     except ValueError:
         return False
-    return (parts.scheme.lower() == "https"
-            and (parts.hostname or "").lower() == "api.github.com"
-            and parts.port in (None, 443))
 
 
 class _Web:

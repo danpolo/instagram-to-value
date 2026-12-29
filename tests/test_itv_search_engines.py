@@ -288,3 +288,8 @@ def test_github_api_404_on_repo_metadata_is_unresolved_without_jina_while_readme
     assert "not checked: latest release" not in found["uncertainty"]
     assert f"{JINA}{MAPLE_README}" in readme_t.urls()
     assert not any("api.github.com" in u for u in readme_t.urls() if u.startswith(JINA))
+
+
+@pytest.mark.parametrize("url", ["https://api.github.com:abc/x", "https://api.github.com:99999/x"])
+def test_an_address_with_an_unreadable_port_is_not_the_github_api(url):
+    assert a._is_github_api(url) is False
