@@ -76,6 +76,17 @@ ending the pass is given up after 3 tries, and until then goes behind the others
 A repository found by searching for a tool's name, which no saved post links, can still be
 shortlisted. Its card says so in the first risk line: check that it is the one you meant.
 
+## Picking a tool you already used
+
+A pick list button queues research. For a tool you have tried, adopted or rejected it asks instead:
+what you did with it and when, the last check's result and date, and two buttons.
+
+- **Check again** queues a new check. Your earlier decision stays on record.
+- **Leave it** ends the pick. Nothing is checked or changed.
+
+Nothing is researched until you answer, and the question is not repeated. It expires after 14 days.
+If what you did with the tool changes meanwhile, the old buttons do nothing: pick it again.
+
 ## Notes on a card
 
 Tap **Approve with notes**, reply with the note, then pick **Revise the plan**. That closes the old

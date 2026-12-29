@@ -16,6 +16,9 @@ lane can queue one. Only Dan's chat and user are heard. Nothing is ever fetched 
 Intents this consumer reads or writes besides its own messages:
   listicle_picklist  in   {"post_id", "entity_ids"}            -> one button per entity
   audit_request      out  {"post_id", "entity_id"}             when Dan picks one
+                          plus "revisit" when he asks for a new check of a used tool
+
+A pick of a tool Dan has tried, adopted or rejected queues no research: `ask_used` asks first.
 The pipeline says a post is resolved by calling `registry.set_disposition`. A submitted YouTube
 link is read by the pass (`itv.references`), never here.
 
@@ -26,10 +29,11 @@ or pick list of its own, unless Dan submitted the link himself. Keep it set, or 
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from itv import references
 from itv.audit import latest_audit
-from itv.records import Gap, digest, parse_post_url, utc_iso
+from itv.records import Gap, Lifecycle, digest, parse_post_url, utc_iso
 
 KIND = "telegram_send"
 NAMESPACE = "itv_bot"
@@ -39,7 +43,7 @@ MESSAGE_LIMIT = 4000                # Telegram refuses more than 4096
 CALLBACK_LIMIT = 64                 # bytes
 MAX_ATTEMPTS = 5
 PICKS_PER_MESSAGE = 20
-_RESERVED = frozenset({"pick", "merge", "resend"})
+_RESERVED = frozenset({"pick", "used", "merge", "resend"})
 _USAGE = "Send an Instagram post/reel link or a YouTube video link."
 _META_GAP = "meta_evidence_missing"
 # Recorded by a revision that read links in the bot; the pass reads them since.
@@ -75,6 +79,56 @@ def queue_message(registry, key, text, buttons=(), *, unless_matched=None, reply
     if reply_to is not None:
         payload["reply_prefix"], payload["reply_data"] = reply_to
     return registry.add_intent(f"tg:{key}", KIND, payload)
+
+
+def _day(stamp):
+    found = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    return f"{found.astimezone(ZoneInfo('Asia/Jerusalem')):%d %b %Y}"
+
+
+def _last_event(registry, entity_id):
+    """The lifecycle event that put the entity where it is."""
+    with registry.transaction() as conn:
+        return conn.execute("SELECT id, at FROM entity_event WHERE entity_id = ?"
+                            " ORDER BY id DESC LIMIT 1", (entity_id,)).fetchone()
+
+
+def _recheck_queued(registry, entity_id):
+    return any(i["payload"].get("revisit") and i["payload"]["entity_id"] == entity_id
+               for state in ("pending", "in_flight", "uncertain")
+               for i in registry.intents(state=state, kind="audit_request"))
+
+
+def ask_used(registry, post_id, entity, *, now):
+    """Ask whether a used tool Dan picked should be checked again. One open question per tool,
+    and one per pick and lifecycle change. Returns what to tell him about the tap."""
+    entity_id, name = entity["id"], entity["display_name"]
+    with registry.transaction():
+        if _recheck_queued(registry, entity_id):
+            return f"{name} is already queued."
+        event = _last_event(registry, entity_id)
+        state_key = f"prompt:used:{entity_id}"
+        asked = registry.get_state(NAMESPACE, state_key)
+        if (asked and asked["event"] == event["id"] and not asked["answer"]
+                and utc_iso(now) < asked["expires_at"]):
+            return f"Already asked about {name}. Use the buttons under that message."
+        status = entity["lifecycle"].lower()
+        last = latest_audit(registry, entity_id, researched=True)
+        checked = "No earlier check on record."
+        if last:
+            reasons = "; ".join(last["findings"]["verdict"]["reasons"])
+            checked = (f"Last check {_day(last['at'])}: "
+                       f"{last['disposition'].replace('_', ' ')}. {reasons}")[:600]
+        data = f"used:{entity_id}:{post_id}:{event['id']}"
+        if not queue_message(
+                registry, f"used:{post_id}:{entity_id}:{event['id']}",
+                f"{name}: already {status} ({_day(event['at'])}).\n{checked}\nCheck it again?",
+                [[("Check again", f"{data}:yes"), ("Leave it", f"{data}:no")]]):
+            return f"You were already asked about {name}. Nothing changed."
+        registry.set_state(NAMESPACE, state_key, {
+            "post_id": post_id, "event": event["id"], "answer": "",
+            "expires_at": utc_iso(now + PROMPT_TTL)})
+    return f"{name}: already {status}"
 
 
 @dataclass
@@ -211,6 +265,8 @@ class Consumer:
         prefix, _, rest = data.partition(":")
         if prefix == "pick":
             return self._on_pick(rest)
+        if prefix == "used":
+            return self._on_used(rest)
         if prefix == "merge":
             return self._on_merge(rest, ids)
         if prefix == "resend":
@@ -234,12 +290,46 @@ class Consumer:
         if not entity:
             return "That entry was merged or removed. Nothing changed."
         name = entity["display_name"]
+        if entity["lifecycle"] != Lifecycle.UNTRIED:
+            return ask_used(self.registry, int(post_id), entity, now=self.clock())
         if not self.registry.add_intent(f"audit_request:{post_id}:{entity_id}", "audit_request",
                                         {"post_id": int(post_id), "entity_id": int(entity_id)}):
             return f"{name} is already queued."
         queue_message(self.registry, f"picked:{post_id}:{entity_id}",
                       f"Queued for research: {name}")
         return f"Queued {name}"
+
+    def _on_used(self, rest):
+        parts = rest.split(":")
+        if (len(parts) != 4 or parts[3] not in ("yes", "no")
+                or not all(p.isdigit() for p in parts[:3])):
+            return "That choice is not on offer. Nothing changed."
+        entity_id, post_id, event_id = map(int, parts[:3])
+        entity = self.registry.get_entity(entity_id)
+        if not entity:
+            return "That entry was merged or removed. Nothing changed."
+        state_key = f"prompt:used:{entity_id}"
+        asked = self.registry.get_state(NAMESPACE, state_key)
+        if not asked or (asked["post_id"], asked["event"]) != (post_id, event_id):
+            return "A newer question replaced this one. Nothing changed."
+        if asked["answer"]:
+            return "Already answered. Nothing changed."
+        if self._expired(asked):
+            return "This question has expired. Nothing changed."
+        name, status = entity["display_name"], entity["lifecycle"].lower()
+        if _last_event(self.registry, entity_id)["id"] != event_id:
+            return f"{name} has changed since this was asked. Nothing changed."
+        self.registry.set_state(NAMESPACE, state_key, asked | {"answer": parts[3]})
+        key = f"used:{post_id}:{entity_id}:{event_id}"
+        if parts[3] == "yes":
+            self.registry.add_intent(
+                f"audit_request:{key}", "audit_request",
+                {"post_id": post_id, "entity_id": entity_id, "revisit": key})
+            done = f"Queued for a new check: {name}. It stays {status}."
+        else:
+            done = f"Left it: {name} stays {status}. Nothing was checked."
+        queue_message(self.registry, f"{key}:answer", done)
+        return done
 
     def _on_merge(self, rest, ids):
         candidate_id, _, choice = rest.partition(":")

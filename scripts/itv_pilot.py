@@ -622,6 +622,8 @@ class Pass:
         for intent in self.registry.intents(kind="audit_request"):
             if intent["state"] not in ("done", "failed") or "gave_up" in (intent["result"] or {}):
                 continue                # a given-up pick is told by `tell_given_up`
+            if "asked" in (intent["result"] or {}):
+                continue                # nothing was researched; `ask_used` told him
             entity = self.registry.get_entity(intent["payload"]["entity_id"])
             found = entity and audit.latest_audit(self.registry, entity["id"])
             if not found:       # merged away; the survivor's own audit has the details

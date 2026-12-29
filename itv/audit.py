@@ -1676,7 +1676,9 @@ def _restate_posts(registry, entity_ids):
 
 
 def run_requests(registry, *, routes, profile_text, now=None, probe=None, home=None):
-    """Research what Dan picked. A request that hits a cap stays pending."""
+    """Research what Dan picked. A request that hits a cap stays pending. A tool he has used
+    since he picked it is not researched: he is asked, unless the request is his answer."""
+    from itv.telegram_workflow import ask_used     # it imports this module
     now = now or datetime.now(timezone.utc)
     setup = _Setup(profile_text, now=now, probe=probe, home=home)
     with registry.transaction():
@@ -1693,13 +1695,20 @@ def run_requests(registry, *, routes, profile_text, now=None, probe=None, home=N
         if not entity:
             registry.settle_intent(intent["key"], "failed", {"error": "entity was merged"})
             continue
+        revisit = intent["payload"].get("revisit", "")
+        if not revisit and entity["lifecycle"] != Lifecycle.UNTRIED:
+            with registry.transaction():
+                ask_used(registry, intent["payload"]["post_id"], entity, now=now)
+                registry.settle_intent(intent["key"], "done", {"asked": True})
+            continue
         found = failures.get(registry, item)
         if found and found["tries"] >= failures.MAX_TRIES:      # it ended the process every time
             registry.settle_intent(intent["key"], "failed", {"gave_up": found["error"]})
             continue
         try:
             with failures.working(registry, item, what=entity["display_name"]):
-                outcome = _one(registry, entity, setup, routes, now, picked=True)
+                outcome = _one(registry, entity, setup, routes, now, revisit=revisit,
+                               picked=True)
         except Exception as error:          # this pick only; the later ones are still researched
             found = failures.record(registry, item, error, now=now, what=entity["display_name"])
             outcomes.append(Outcome(entity["id"], "failed", None, "picked", found["error"]))

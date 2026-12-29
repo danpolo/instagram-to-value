@@ -126,11 +126,11 @@ def test_a_revisit_still_researches_a_used_tool(reg):
     assert found.prompts
 
 
-def test_a_pick_still_researches_a_used_tool(reg):
+def test_a_requested_new_check_researches_a_used_tool(reg):
     _, entity_id = shortlisted(reg)
     use(reg, entity_id, Lifecycle.REJECTED)
     reg.add_intent(f"audit_request:1:{entity_id}", "audit_request",
-                   {"post_id": 1, "entity_id": entity_id})
+                   {"post_id": 1, "entity_id": entity_id, "revisit": "again"})
     found = web()
 
     [outcome] = audit.run_requests(reg, routes=found, profile_text=PROFILE,
