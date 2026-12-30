@@ -107,8 +107,8 @@ def test_no_card_is_told_once_in_plain_words_with_the_link(reg, home):
 
     [message] = messages(reg)
     assert message == (
-        "oak-tool looked worth trying, but I have no install card for it: I found no skill or "
-        "plugin in it that I can install (no SKILL.md or plugin marketplace in the repository)."
+        "oak-tool looked worth trying, but I have no install card for it (I found no "
+        "installable skill or plugin in it: no SKILL.md or plugin marketplace in the repository)."
         f"\n{url}\nYou can open the link and install it by hand, or ignore this. "
         "Nothing was changed.")
 

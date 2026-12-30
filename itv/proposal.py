@@ -212,7 +212,8 @@ def _choose(tree, name):
     folders = [path.removesuffix("SKILL.md") for path, (kind, *_) in tree.items()
                if kind == "blob" and (path == "SKILL.md" or path.endswith("/SKILL.md"))]
     if not folders:
-        raise NoRecipe("no SKILL.md or plugin marketplace in the repository")
+        raise NoRecipe("I found no installable skill or plugin in it: no SKILL.md or plugin"
+                       " marketplace in the repository")
     if "" in folders:
         folders = [""]
     elif len(folders) > 1:
@@ -394,8 +395,7 @@ def _asked_before(registry, entity_id, plan_id):
         return last is not None, False
     return last is not None and last >= audit["at"], True
 
-_SAYS = {"no_recipe": ("I have no install card for it: I found no skill or plugin in it that I"
-                       " can install"),
+_SAYS = {"no_recipe": "I have no install card for it",
          "fetch_failed": "its repository could not be fetched, so there is no install card yet",
          "refused": "I will not offer to install it"}
 _NEXT = {"no_recipe": "You can open the link and install it by hand, or ignore this.",
