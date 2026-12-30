@@ -151,9 +151,13 @@ def _backlog(post, backlog_until):
                 and (post["selected_at"] or "") <= backlog_until)
 
 
-def _decided_since(registry, entity_id, closed, backlog_until):
-    """True if a decided post names the tool and he has not saved it again after that."""
+def _decided_since(registry, entity_id, closed, backlog_until, checked=""):
+    """True if a decided post names the tool and he has not saved it again after that. `checked`
+    is the time of a new check he asked for: only a post decided after it counts then."""
     named = _naming(registry, entity_id)
+    if checked:
+        return any(references.decided_at(registry, p["id"]) > checked
+                   for p in named if p["id"] in closed)
     last = max((p["selected_at"] or "" for p in named if p["id"] in closed), default=None)
     return last is not None and not any(
         p["id"] not in closed and p["selected"] and (p["selected_at"] or "") > last
@@ -174,8 +178,8 @@ def _backlog_only(registry, entity_id, backlog_until):
 def _to_propose(registry, backlog_until=None):
     """[(entity, its last proposal outcome)] for every shortlisted change not asked about yet.
     A tool that a decided post names is proposed only once he has saved it again since. A tool he
-    has used is proposed only on a new check he asked for, and a card from before that check does
-    not count as asked."""
+    has used is proposed only on a new check he asked for: that check wins over a post decided
+    before it, and a card from before it does not count as asked."""
     carded = {}
     for row in _approvals(registry):
         carded[row["entity_id"]] = max(row["created_at"], carded.get(row["entity_id"], ""))
@@ -188,10 +192,13 @@ def _to_propose(registry, backlog_until=None):
     found = []
     for entity_id in (last["entity_id"] for last in sorted(current, key=lambda last: last["id"])):
         entity = registry.get_entity(entity_id)
-        if not entity or _decided_since(registry, entity_id, closed, backlog_until):
+        if not entity:
             continue
         found_by = audit.latest_audit(registry, entity_id)
         again = audit.checked_again(registry, entity, found_by)
+        if _decided_since(registry, entity_id, closed, backlog_until,
+                          found_by["at"] if again else ""):
+            continue
         if not again and (entity["lifecycle"] != Lifecycle.UNTRIED or entity_id in carded):
             continue
         if again and carded.get(entity_id, "") >= found_by["at"]:

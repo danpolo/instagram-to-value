@@ -2,6 +2,7 @@
 
 All data is invented and offline."""
 import asyncio
+import json
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -11,12 +12,13 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import itv_pilot  # noqa: E402
-from itv import audit  # noqa: E402
-from itv.records import Lifecycle, PointerCandidate  # noqa: E402
+from itv import audit, decisions  # noqa: E402
+from itv.records import Lifecycle, PointerCandidate, parse_post_url  # noqa: E402
 from itv.telegram_workflow import build_consumer  # noqa: E402
 from test_approval import CHAT, Api  # noqa: E402
 from test_audit import (NOW, PROFILE, Web, post_of, reg, repo_pages,  # noqa: E402,F401
                         repo_search, rows)
+from test_proposal import home  # noqa: E402,F401
 
 README = "# oak-tool\noak-tool is a Claude Code plugin that keeps notes on Linux and macOS.\n"
 ANSWER = {"summary_quotes": [README.splitlines()[1]], "claim_quotes": [], "risk_quotes": [],
@@ -499,3 +501,84 @@ def test_a_check_that_merges_two_entries_keeps_the_earlier_result(reg, chat):
 
     assert outcome.entity_id == entity_id
     assert "Same result as the check of 15 Dec 2026." in chat.texts()[-1]
+
+
+# --- a new check wins over an older decided post ------------------------------------------------
+
+SKILL = (Path(__file__).parent / "fixtures" / "itv_proposal" / "SKILL.md").read_text()
+
+
+class Repo:
+    """acme/oak-tool as an install card reads it: one skill at a fixed commit."""
+
+    def fetch(self, url, *, exact=False):
+        sha = "b2" * 20
+        if url.endswith("/commits?per_page=1"):
+            text = json.dumps([{"sha": sha}])
+        elif url.endswith("?recursive=1"):
+            text = json.dumps({"truncated": False, "tree": [
+                {"path": "SKILL.md", "type": "blob", "mode": "100644",
+                 "size": len(SKILL.encode())}]})
+        else:
+            assert url.endswith(f"{sha}/SKILL.md"), url
+            text = SKILL
+        return {"route": "direct", "url": url, "content_type": "text/plain", "text": text}
+
+
+def decide(reg, chat, post_id):
+    url = reg.get_post(post_id)["canonical_url"]
+    decisions.record(reg, [(parse_post_url(url), "save")], now=chat.now)
+
+
+def propose(reg, chat, home):
+    """The pass's proposal step, an hour later. Returns the cards asked so far."""
+    chat.now += timedelta(hours=1)
+    itv_pilot.Pass(
+        reg, Path("/nonexistent"), secrets=None, drive_run=None, routes=Repo(),
+        now=lambda: chat.now, usage=None, home=home, command_run=None, isolation=None,
+        probe=None, host=None).propose()
+    chat.poll()
+    return rows(reg, "SELECT * FROM approval")
+
+
+def test_check_again_after_a_decided_post_ends_in_a_card(reg, chat, home):
+    post_id, entity_id = tool(reg, chat)
+    decide(reg, chat, post_id)
+    assert propose(reg, chat, home) == []
+
+    recheck(chat, post_id, entity_id)
+
+    assert chat.texts()[-1] == (
+        "Checked oak-tool again. You had rejected it (15 Dec 2026).\n"
+        "Now: shortlist. verified upstream, fits the current setup, no counter-claim\n"
+        "Same result as the check of 15 Dec 2026.")
+    said = len(chat.texts())
+    [card] = propose(reg, chat, home)
+    assert card["entity_id"] == entity_id and card["decision"] == "pending"
+    assert "you had rejected it; checked again" in "".join(chat.texts()[said:])
+    said = chat.texts()
+    assert len(propose(reg, chat, home)) == 1 and chat.texts() == said
+
+
+@pytest.mark.parametrize("which", ["the same post", "another post"])
+def test_a_post_decided_after_the_check_ends_it(reg, chat, home, which):
+    post_id, entity_id = tool(reg, chat)
+    later = post_of(reg, "oak-tool", ordinal=902) if which == "another post" else post_id
+    recheck(chat, post_id, entity_id)
+    chat.now += timedelta(minutes=1)
+    decide(reg, chat, later)
+
+    assert propose(reg, chat, home) == []
+
+
+def test_a_video_skipped_with_its_origin_after_the_check_ends_it(reg, chat, home):
+    post_id, entity_id = tool(reg, chat)
+    origin = post_of(reg, "elm-tool", ordinal=902)
+    video = post_of(reg, "oak-tool", ordinal=903)
+    reg.set_state("references", "item:yt:x", {"post_id": video, "origins": [origin], "seq": 0})
+    recheck(chat, post_id, entity_id)
+    chat.now += timedelta(minutes=1)
+    url = reg.get_post(origin)["canonical_url"]
+    decisions.record(reg, [(parse_post_url(url), "skip")], now=chat.now)
+
+    assert propose(reg, chat, home) == []

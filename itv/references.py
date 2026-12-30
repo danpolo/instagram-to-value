@@ -138,6 +138,15 @@ def closed(registry):
     return found
 
 
+def decided_at(registry, post_id):
+    """When a closed post was decided, or "" for a mark older than the decision command. A video
+    that skipped posts named is decided when the last of them was."""
+    if at := decisions.at(registry, post_id):
+        return at
+    return max((decisions.at(registry, origin) for record in records(registry)
+                if record.get("post_id") == post_id for origin in record["origins"]), default="")
+
+
 # --- finding ----------------------------------------------------------------------------------
 
 def _note(registry, key, post_id, **new):

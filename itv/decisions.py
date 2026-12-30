@@ -27,6 +27,12 @@ def of(registry, post_id):
     return "skip" if post and post["disposition_reason"].startswith(_EARLIER_SKIP) else None
 
 
+def at(registry, post_id):
+    """When the post's stored decision was made, or ""."""
+    stored = registry.get_state(NAMESPACE, str(post_id))
+    return stored["at"] if stored and stored["decision"] else ""
+
+
 def decided(registry):
     """{post id: decision}."""
     with registry.transaction() as conn:
