@@ -78,6 +78,10 @@ repository could not be read, or it was refused. A tool only your old backlog na
 explained. A tool that a post you decided names gets a card only after you save it again; what you
 decided about the tool itself still holds.
 
+While a card waits for your answer, no other is asked. A tool that gets no card is still explained
+at once. One that would get a card is told once per check that its card comes after the open one is
+answered or expires; the card follows on the next pass after that.
+
 A repository found by searching for a tool's name, which no saved post links, can still be
 shortlisted. Its card says so in the first risk line: check that it is the one you meant.
 

@@ -1,6 +1,7 @@
 """Turn a shortlist audit into one approval card (PLAN rev 7 § release gate 2).
 
-    propose_change(registry, entity_id, routes=routes)   -> Outcome (`quiet`: no message)
+    propose_change(registry, entity_id, routes=routes)   -> Outcome (`quiet`: no message;
+                                                     `after`: another card is open, ask nothing)
     build_plan(registry, entity_id, routes=routes)       -> ChangePlan (asks Dan nothing)
     revise(registry, intents)                            -> "revised" | "refused" | "replaced"
     ask_anew(registry, intent)                           -> "proposed" | "refused" | "replaced"
@@ -14,6 +15,7 @@ Outcome.status is one of
     proposed           an approval is pending and its card is queued
     already_proposed   this entity has an approval request; nothing is fetched or added
     no_recipe          no skill or plugin marketplace that can be installed exactly
+    queued             a card could be asked but `after`'s is open; told once per audit
     fetch_failed       try again later (`retry_due`); what was pinned stays pinned
     refused            not a shortlist, changed since the pin, or unsafe to show
 
@@ -120,6 +122,11 @@ def pinned(registry, entity_id):
 
 def last_outcome(registry, entity_id):
     return registry.get_state(NAMESPACE, f"outcome:{entity_id}")
+
+
+def queued(registry, entity_id, audit_id):
+    """True once he was told that the card for this audit waits behind another tool's."""
+    return registry.get_state(NAMESPACE, f"queued:{entity_id}") == audit_id
 
 
 def _posts_naming(registry, entity_id):
@@ -473,9 +480,26 @@ def _report(registry, entity_id, status, reason, now, quiet):
     return Outcome(entity_id, status, reason)
 
 
-def propose_change(registry, entity_id, *, routes, home=None, now=None, quiet=False):
+def _queue_behind(registry, plan, after, now):
+    """Ask nothing: say, once per audit, that this card comes after `after`'s. A plan too large
+    to show raises here, so it is explained now and not promised a card."""
+    for scope in plan.scopes:
+        approval.render_card(plan, 1, scope, utc_iso(now + approval.APPROVAL_TTL))
+    audit_id = latest_audit(registry, plan.entity_id)["id"]
+    name = _clean(registry.get_entity(plan.entity_id)["display_name"], 80)
+    with registry.transaction():
+        registry.set_state(NAMESPACE, f"queued:{plan.entity_id}", audit_id)
+        queue_message(registry, f"{NAMESPACE}:{plan.entity_id}:{audit_id}:queued",
+                      f"{name} looked worth trying. Its install card comes after the one for "
+                      f"{_clean(after, 80)} is answered or expires. Nothing was changed.")
+    return Outcome(plan.entity_id, "queued")
+
+
+def propose_change(registry, entity_id, *, routes, home=None, now=None, quiet=False,
+                   after=None):
     """Ask Dan once about installing a shortlisted entity, or say why there is nothing to ask.
-    `quiet` keeps that reason from him; a card is asked either way."""
+    `quiet` keeps that reason from him; a card is asked either way. `after` names the tool whose
+    card is open: then no card is asked, and he is told that this one waits."""
     now = now or datetime.now(timezone.utc)
     asked, again = _asked_before(registry, entity_id, f"{NAMESPACE}:{entity_id}")
     if asked:
@@ -484,6 +508,8 @@ def propose_change(registry, entity_id, *, routes, home=None, now=None, quiet=Fa
         plan = build_plan(registry, entity_id, routes=routes, home=home, now=now)
         if again:
             plan = _after_new_check(registry, plan, home)
+        if after is not None:
+            return _queue_behind(registry, plan, after, now)
         with registry.transaction():
             approval.propose(registry, plan, now=now)
             registry.set_state(NAMESPACE, f"outcome:{entity_id}",

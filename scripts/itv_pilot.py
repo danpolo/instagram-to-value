@@ -732,8 +732,9 @@ class Pass:
                     + (" Tap Ask again for a new card to approve." if buttons else ""), buttons)
 
     def _card_open(self):
-        return any(r["decision"] == "pending" and r["expires_at"] > utc_iso(self.now())
-                   for r in _approvals(self.registry))
+        """The oldest request still waiting for his answer, or None."""
+        return next((r for r in _approvals(self.registry)
+                     if r["decision"] == "pending" and r["expires_at"] > utc_iso(self.now())), None)
 
     def ask_again(self):
         """Dan's "Ask again" taps, oldest first, one new card at most. The rest stay queued."""
@@ -753,12 +754,22 @@ class Pass:
                           f"({type(error).__name__}). It is tried again on the next pass.")
 
     def propose(self, attempts=PROPOSAL_ATTEMPTS):
-        """At most one card waiting for Dan at a time, and one new one per pass."""
-        if self._card_open():
-            return
+        """At most one card waiting for Dan at a time, and one new one per pass. While one waits,
+        the others are still looked up: one with no possible card is explained, and one that would
+        get a card is told once that it waits."""
+        card, after = self._card_open(), None
+        if card:
+            holder = self.registry.get_entity(card["entity_id"])    # None: merged away
+            holder = holder or self.registry.survivor(card["entity_id"]) or {
+                "id": card["entity_id"], "display_name": "another tool"}
+            after = holder["display_name"]
         queue = []
         for entity, last in _to_propose(self.registry, self.backlog_until):
             item, audit_id = self._proposal(entity["id"])
+            if card and (entity["id"] == holder["id"]
+                         or proposal.queued(self.registry, entity["id"], int(audit_id))
+                         or _backlog_only(self.registry, entity["id"], self.backlog_until)):
+                continue                    # nothing to say about it now
             if (proposal.retry_due(self.registry, entity["id"], self.now())
                     and not failures.given_up(self.registry, item, audit_id)):
                 failed = bool(failures.get(self.registry, item, audit_id))
@@ -770,7 +781,7 @@ class Pass:
                 with failures.working(self.registry, item, what=name, version=audit_id):
                     outcome = proposal.propose_change(
                         self.registry, entity_id, routes=self.routes, home=self.home,
-                        now=self.now(),
+                        now=self.now(), after=after,
                         quiet=_backlog_only(self.registry, entity_id, self.backlog_until))
             except Exception as error:          # this one only; the next is still looked up
                 failures.record(self.registry, item, error, now=self.now(), what=name,
