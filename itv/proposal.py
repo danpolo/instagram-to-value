@@ -277,6 +277,42 @@ def _listed(title, paths):
     return f"{title}: {shown}" + (f" and {len(paths) - 8} more" if len(paths) > 8 else "")
 
 
+def _readable(text):
+    """True if most of its letters are Latin or Hebrew: the alphabets the card's reader knows."""
+    letters = [c for c in text if c.isalpha()]
+    known = sum(unicodedata.name(c, "").startswith(("LATIN", "HEBREW")) for c in letters)
+    return known * 2 > len(letters)
+
+
+def _front_description(text):
+    """The `description:` of a skill's front matter, or "". Read line by line, as the name is."""
+    front = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)
+    lines = iter(front.group(1).split("\n") if front else ())
+    for line in lines:
+        if line.startswith("description:"):
+            found = [line[len("description:"):].strip()]
+            if found[0] in (">", ">-", ">+", "|", "|-", "|+"):
+                found = []
+            for more in lines:
+                if more.strip() and not more.startswith((" ", "\t")):
+                    break
+                found.append(more.strip())
+            value = " ".join(filter(None, found))
+            quoted = len(value) > 1 and value[0] == value[-1] and value[0] in "\"'"
+            return value[1:-1] if quoted else value
+    return ""
+
+
+def _benefit(said, own):
+    """The card's benefit line: a sentence the audit quoted, else what upstream calls the thing
+    itself. Nothing Dan cannot read, and nothing translated."""
+    if not said:
+        own = _clean(own) if isinstance(own, str) else ""
+        said = own if _readable(own) else ""
+    return (f"Upstream says: {said}" if said else
+            "No benefit is stated; the check found it fits your current setup")
+
+
 def _describe(audit):
     """Plan wording from the audit. Quotes and claims are upstream's words, not ours."""
     findings = audit["findings"]
@@ -289,16 +325,16 @@ def _describe(audit):
         if found["url"].endswith("/README.md"):
             sources.append(Source(found["url"], found["sha256"], found["fetched_at"][:10]))
     quantitative = any(re.search(r"\d", f"{c['text']} {c['metric']}") for c in claims)
-    said = next((q for q in quotes if is_sentence(q)), None)
+    said = next((q for q in quotes if is_sentence(q) and _readable(q)), None)
     return {
-        "benefit": (f"Upstream says: {said}" if said else
-                    "No benefit is stated; the check found it fits your current setup"),
+        "said": said,
+        "benefit": _benefit(said, ""),          # build_plan has upstream's description to add
         "alternatives": (*filter(None, alternatives), "Keep the current setup"),
         "sources": tuple(sources),
         "trial": Trial(default_sessions(quantitative=quantitative), (
             "It does the job you want it for in real sessions",
-            *(f"Claim to check ({c['verification']}): {_clean(c['text'], 200)}"
-              for c in claims[:3]))),
+            *[f"Claim to check ({c['verification']}): {_clean(c['text'], 200)}"
+              for c in claims if _readable(_clean(c['text'], 200))][:3])),
     }
 
 
@@ -331,12 +367,14 @@ def build_plan(registry, entity_id, *, routes, home=None, now=None):
     recipe = source.recipe(entity["display_name"])
     meta = dict(plan_id=f"{NAMESPACE}:{entity_id}", entity_id=entity_id, home=home,
                 **_describe(audit))
+    said = meta.pop("said")
     warnings = _name_warning(registry, entity_id, url)
     if recipe["kind"] == "plugin":
-        return _plugin_plan(source, entity["display_name"], meta, warnings)
+        return _plugin_plan(source, entity["display_name"], said, meta, warnings)
 
     files = {path[len(recipe["root"]):]: source.read(path) for path in recipe["paths"]}
     name = _skill_name(files["SKILL.md"].text, recipe["root"], repo)
+    meta["benefit"] = _benefit(said, _front_description(files["SKILL.md"].text))
     installed = home / "agent-skills/skills" / name
     if installed.exists() or installed.is_symlink():
         raise NoRecipe(f"a skill named {name} already exists; replacing it needs a hand review")
@@ -351,10 +389,11 @@ def build_plan(registry, entity_id, *, routes, home=None, now=None):
                                     title=f"Install the {name} skill", **meta)
 
 
-def _plugin_plan(source, entity_name, meta, warnings=()):
+def _plugin_plan(source, entity_name, said, meta, warnings=()):
     marketplace = source.read(MARKETPLACE)
     try:
-        names = [p["name"] for p in json.loads(marketplace.text)["plugins"]]
+        plugins = json.loads(marketplace.text)["plugins"]
+        names = [p["name"] for p in plugins]
         if not all(isinstance(n, str) for n in names):
             raise TypeError("a plugin name is not text")
         wanted = {squash_name(entity_name), squash_name(source.repo.split("/")[1])}
@@ -363,6 +402,8 @@ def _plugin_plan(source, entity_name, meta, warnings=()):
         raise NoRecipe("the plugin marketplace file is unreadable") from None
     if len(chosen) != 1:
         raise NoRecipe("the marketplace lists several plugins and none is clearly this one")
+    own = plugins[names.index(chosen[0])].get("description")
+    meta = {**meta, "benefit": _benefit(said, own)}
     try:
         return change_plan.plugin_install(
             plugin=chosen[0], repo=source.repo, commit=source.commit, marketplace=marketplace,

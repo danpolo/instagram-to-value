@@ -416,6 +416,83 @@ def test_real_captions_as_evidence_still_make_a_card(registry, home):
     assert failed == 0
 
 
+# --- words Dan can read ------------------------------------------------------------------------
+
+CHINESE = "接上 Agent Reach 之后，你不用记任何命令，直接用大白话问 AI：帮我看看这个项目。"
+HEBREW = "הכלי שומר כל עובדה בשורה נפרדת ומסודרת."
+NO_BENEFIT = "No benefit is stated; the check found it fits your current setup"
+
+
+def plan_of(registry, home, entity, files):
+    assert run(registry, entity, Web(files), home).status == "proposed"
+    return ChangePlan.from_json(approvals(registry)[0]["plan_json"])
+
+
+def with_citations(registry, entity, *quotes):
+    with registry.transaction() as conn:
+        [found] = conn.execute("SELECT findings_json FROM audit WHERE entity_id = ?",
+                               (entity,)).fetchone()
+        findings = json.loads(found)
+        findings["verdict"]["citations"] = [{"quote": q, "url": "https://example.com/"}
+                                            for q in quotes]
+        conn.execute("UPDATE audit SET findings_json = ? WHERE entity_id = ?",
+                     (canonical_json(findings), entity))
+
+
+def market(description):
+    data = json.loads(MARKET)
+    data["plugins"][0].pop("description", None)
+    if description is not None:
+        data["plugins"][0]["description"] = description
+    return {**PLUGIN_REPO, ".claude-plugin/marketplace.json": json.dumps(data)}
+
+
+def skill(description):
+    text = f"---\nname: tidy-notes\n{description}\n---\nKeep one fact per line.\n"
+    return {**SKILL_REPO, "skills/tidy-notes/SKILL.md": text}
+
+
+def test_an_unreadable_quote_gives_way_to_the_next_readable_one(registry, home):
+    entity = audited(registry)
+    with_citations(registry, entity, CHINESE, HEBREW)
+
+    assert plan_of(registry, home, entity, SKILL_REPO).benefit == f"Upstream says: {HEBREW}"
+
+
+@pytest.mark.parametrize("files, said", [
+    (market("Keeps  notes\ntidy."), "Keeps notes tidy."),
+    (skill('description: "Keeps notes tidy."'), "Keeps notes tidy."),
+    (skill("description: >-\n  Keeps notes\n  tidy."), "Keeps notes tidy."),
+    (skill("description: " + "word " * 100), ("word " * 100)[:300].strip()),
+])
+def test_with_no_readable_quote_upstreams_own_description_is_the_benefit(registry, home, files,
+                                                                          said):
+    entity = audited(registry, quote=CHINESE)
+
+    assert plan_of(registry, home, entity, files).benefit == f"Upstream says: {said}"
+
+
+@pytest.mark.parametrize("files", [
+    market(None), market(CHINESE), market(["not", "text"]),
+    skill("license: MIT"), skill(f"description: {CHINESE}"),
+])
+def test_with_nothing_readable_no_benefit_is_stated(registry, home, files):
+    entity = audited(registry, quote=CHINESE)
+
+    assert plan_of(registry, home, entity, files).benefit == NO_BENEFIT
+
+
+def test_an_unreadable_claim_is_left_out(registry, home):
+    entity = audited(registry, claims=("节省 40% 的时间", "Saves hours", "חוסך שעות"))
+
+    plan = plan_of(registry, home, entity, SKILL_REPO)
+
+    claims = [c for c in plan.trial.criteria if c.startswith("Claim to check")]
+    assert claims == ["Claim to check (unverified): Saves hours",
+                      "Claim to check (unverified): חוסך שעות"]
+    assert plan.trial.sessions == 12                    # the numbers were still claimed
+
+
 # --- a new check of a tool Dan had used --------------------------------------------------------
 
 def rechecked(registry, entity, *, status="Rejected", at="2026-12-21T08:00:00Z"):
