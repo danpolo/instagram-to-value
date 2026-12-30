@@ -15,7 +15,7 @@ ODD = "a\x1b[2J\x9b\r\x07\u202eb"          # terminal and direction controls
 
 
 def test_status_prints_no_control_characters(capsys, monkeypatch):
-    monkeypatch.setattr(itv_pilot, "_to_propose", lambda registry: [(
+    monkeypatch.setattr(itv_pilot, "_to_propose", lambda *args: [(
         {"display_name": f"name-{ODD}"},
         {"status": "fetch_failed", "retry_at": "2026-12-27T10:00:00+00:00", "tries": 1})])
     monkeypatch.setattr(itv_pilot.references, "summary", lambda registry: {"found": 1})

@@ -330,7 +330,7 @@ def test_no_recipe_is_a_visible_outcome(registry, home, files, why):
         assert outcome.status == "no_recipe" and why in outcome.reason
     assert approvals(registry) == []
     [message] = messages(registry)
-    assert "no automatic recipe" in message and "Tidy Notes" in message
+    assert "no install card" in message and "Tidy Notes" in message
     assert registry.intents(kind="approved_change") == []
 
 

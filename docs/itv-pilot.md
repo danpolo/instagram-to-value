@@ -73,6 +73,11 @@ itself.
 Looking for the videos a post refers to, and reading one video, count the same way: one that keeps
 ending the pass is given up after 3 tries, and until then goes behind the others.
 
+A shortlisted tool that gets no card is explained once, with its link: nothing installable, the
+repository could not be read, or it was refused. A tool only your old backlog names is not
+explained. A tool that a post you decided names gets a card only after you save it again; what you
+decided about the tool itself still holds.
+
 A repository found by searching for a tool's name, which no saved post links, can still be
 shortlisted. Its card says so in the first risk line: check that it is the one you meant.
 

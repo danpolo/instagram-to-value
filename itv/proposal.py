@@ -1,6 +1,6 @@
 """Turn a shortlist audit into one approval card (PLAN rev 7 § release gate 2).
 
-    propose_change(registry, entity_id, routes=routes)   -> Outcome
+    propose_change(registry, entity_id, routes=routes)   -> Outcome (`quiet`: no message)
     build_plan(registry, entity_id, routes=routes)       -> ChangePlan (asks Dan nothing)
     revise(registry, intents)                            -> "revised" | "refused" | "replaced"
     ask_anew(registry, intent)                           -> "proposed" | "refused" | "replaced"
@@ -291,11 +291,11 @@ def _describe(audit):
     said = next((q for q in quotes if is_sentence(q)), None)
     return {
         "benefit": (f"Upstream says: {said}" if said else
-                    "No benefit is stated; the audit shortlisted it as fitting the current setup"),
+                    "No benefit is stated; the check found it fits your current setup"),
         "alternatives": (*filter(None, alternatives), "Keep the current setup"),
         "sources": tuple(sources),
         "trial": Trial(default_sessions(quantitative=quantitative), (
-            "It does the job it was shortlisted for in real sessions",
+            "It does the job you want it for in real sessions",
             *(f"Claim to check ({c['verification']}): {_clean(c['text'], 200)}"
               for c in claims[:3]))),
     }
@@ -394,15 +394,23 @@ def _asked_before(registry, entity_id, plan_id):
         return last is not None, False
     return last is not None and last >= audit["at"], True
 
-_SAYS = {"no_recipe": "has no automatic recipe", "fetch_failed": "could not be fetched; retryable",
-         "refused": "was refused"}
+_SAYS = {"no_recipe": ("I have no install card for it: I found no skill or plugin in it that I"
+                       " can install"),
+         "fetch_failed": "its repository could not be fetched, so there is no install card yet",
+         "refused": "I will not offer to install it"}
+_NEXT = {"no_recipe": "You can open the link and install it by hand, or ignore this.",
+         "fetch_failed": "I will try again by myself; you do not need to do anything.",
+         "refused": "Open the link if you want to look at it yourself, or ignore this."}
 
 
-def _report(registry, entity_id, status, reason, now):
-    """Make a non-proposal visible: stored, and told to Dan once per audit and status."""
+def _report(registry, entity_id, status, reason, now, quiet):
+    """Make a non-proposal visible: stored, and told to Dan once per audit and status. A `quiet`
+    one is stored only."""
     reason = _clean(reason)
     with registry.transaction():
         outcome = {"status": status, "reason": reason, "at": utc_iso(now)}
+        if quiet:
+            outcome["quiet"] = True
         if status == "fetch_failed":
             last = last_outcome(registry, entity_id) or {}
             tries = last.get("tries", 0) + 1 if last.get("status") == status else 1
@@ -410,15 +418,23 @@ def _report(registry, entity_id, status, reason, now):
             outcome |= {"tries": tries, "retry_at": utc_iso(now + wait),
                         "posts": _posts_naming(registry, entity_id)}
         registry.set_state(NAMESPACE, f"outcome:{entity_id}", outcome)
-        audit = latest_audit(registry, entity_id)
-        name = _clean(registry.get_entity(entity_id)["display_name"], 80)
-        queue_message(registry, f"{NAMESPACE}:{entity_id}:{audit['id']}:{status}",
-                      f"{name}: shortlisted, but {_SAYS[status]}.\n{reason}\nNothing was changed.")
+        if not quiet:
+            audit = latest_audit(registry, entity_id)
+            entity = registry.get_entity(entity_id)
+            link = ((audit["findings"].get("identity") or {}).get("repo_url")
+                    or entity["repo_url"] or entity["homepage_url"] or "")
+            queue_message(
+                registry, f"{NAMESPACE}:{entity_id}:{audit['id']}:{status}",
+                "\n".join(filter(None, [
+                    f"{_clean(entity['display_name'], 80)} looked worth trying, but "
+                    f"{_SAYS[status]} ({reason}).", _clean(link),
+                    f"{_NEXT[status]} Nothing was changed."])))
     return Outcome(entity_id, status, reason)
 
 
-def propose_change(registry, entity_id, *, routes, home=None, now=None):
-    """Ask Dan once about installing a shortlisted entity, or say why there is nothing to ask."""
+def propose_change(registry, entity_id, *, routes, home=None, now=None, quiet=False):
+    """Ask Dan once about installing a shortlisted entity, or say why there is nothing to ask.
+    `quiet` keeps that reason from him; a card is asked either way."""
     now = now or datetime.now(timezone.utc)
     asked, again = _asked_before(registry, entity_id, f"{NAMESPACE}:{entity_id}")
     if asked:
@@ -434,11 +450,11 @@ def propose_change(registry, entity_id, *, routes, home=None, now=None):
     except NotShortlisted as error:
         return Outcome(entity_id, "refused", str(error))
     except NoRecipe as error:
-        return _report(registry, entity_id, "no_recipe", str(error), now)
+        return _report(registry, entity_id, "no_recipe", str(error), now, quiet)
     except FetchFailed as error:
-        return _report(registry, entity_id, "fetch_failed", str(error), now)
+        return _report(registry, entity_id, "fetch_failed", str(error), now, quiet)
     except PlanError as error:
-        return _report(registry, entity_id, "refused", str(error), now)
+        return _report(registry, entity_id, "refused", str(error), now, quiet)
     return Outcome(entity_id, "proposed")
 
 

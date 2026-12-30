@@ -74,6 +74,8 @@ _KIND = {"post": "", "entity": "Researching ", "pick": "Your pick ",
 _OPEN = ("pending", "in_flight", "uncertain")
 _CLOCK = "%H:%M:%S"
 _ISRAEL = ZoneInfo("Asia/Jerusalem")
+_SUBMITTED = ("EXISTS (SELECT 1 FROM post_evidence e WHERE e.post_id = p.id"
+              " AND e.bot_update_id IS NOT NULL AND e.bot_update_id NOT LIKE 'ref:%')")
 
 
 @contextmanager
@@ -135,17 +137,50 @@ def _checked_again(entity, found):
     return "\n".join(lines)
 
 
-def _to_propose(registry):
+def _naming(registry, entity_id):
+    """The posts that name the entity, each with whether Dan sent its link himself."""
+    with registry.transaction() as conn:
+        return [dict(row) for row in conn.execute(
+            "SELECT p.id, p.selected, p.selected_at, " + _SUBMITTED + " AS submitted FROM post p"
+            " JOIN entity_save s ON s.post_id = p.id WHERE s.entity_id = ?", (entity_id,))]
+
+
+def _backlog(post, backlog_until):
+    """Saved before the pilot started, and not a link Dan sent: it gets no reply."""
+    return bool(backlog_until and not post["submitted"]
+                and (post["selected_at"] or "") <= backlog_until)
+
+
+def _decided_since(registry, entity_id, closed, backlog_until):
+    """True if a decided post names the tool and he has not saved it again after that."""
+    named = _naming(registry, entity_id)
+    last = max((p["selected_at"] or "" for p in named if p["id"] in closed), default=None)
+    return last is not None and not any(
+        p["id"] not in closed and p["selected"] and (p["selected_at"] or "") > last
+        and not _backlog(p, backlog_until) for p in named)
+
+
+def _backlog_only(registry, entity_id, backlog_until):
+    """True if only his old backlog names the tool and he has not asked about it: nothing is
+    said about it when there is no card."""
+    entity = registry.get_entity(entity_id)
+    return (all(_backlog(p, backlog_until) for p in _naming(registry, entity_id))
+            and not any(i["payload"]["entity_id"] == entity_id
+                        for i in registry.intents(kind="audit_request"))
+            and not audit.checked_again(registry, entity,
+                                        audit.latest_audit(registry, entity_id)))
+
+
+def _to_propose(registry, backlog_until=None):
     """[(entity, its last proposal outcome)] for every shortlisted change not asked about yet.
-    A tool that a decided post names is not proposed. A tool he has used is proposed only on a
-    new check he asked for, and a card from before that check does not count as asked."""
+    A tool that a decided post names is proposed only once he has saved it again since. A tool he
+    has used is proposed only on a new check he asked for, and a card from before that check does
+    not count as asked."""
     carded = {}
     for row in _approvals(registry):
         carded[row["entity_id"]] = max(row["created_at"], carded.get(row["entity_id"], ""))
     closed = references.closed(registry)
     with registry.transaction() as conn:
-        asked = {row["entity_id"] for row in conn.execute("SELECT entity_id, post_id FROM entity_save")
-                 if row["post_id"] in closed}
         ever = [row[0] for row in conn.execute(
             "SELECT DISTINCT entity_id FROM audit WHERE disposition = 'shortlist'")]
     current = [last for last in (audit.latest_audit(registry, e) for e in ever)
@@ -153,7 +188,7 @@ def _to_propose(registry):
     found = []
     for entity_id in (last["entity_id"] for last in sorted(current, key=lambda last: last["id"])):
         entity = registry.get_entity(entity_id)
-        if entity_id in asked or not entity:
+        if not entity or _decided_since(registry, entity_id, closed, backlog_until):
             continue
         found_by = audit.latest_audit(registry, entity_id)
         again = audit.checked_again(registry, entity, found_by)
@@ -163,7 +198,10 @@ def _to_propose(registry):
             continue
         last = proposal.last_outcome(registry, entity_id)
         if (last and last["status"] in ("no_recipe", "refused")
-                and last["at"] >= audit.latest_audit(registry, entity_id)["at"]):
+                and last["at"] >= audit.latest_audit(registry, entity_id)["at"]
+                # Kept from him as backlog, and he has saved it since: tell him now.
+                and not (last.get("quiet")
+                         and not _backlog_only(registry, entity_id, backlog_until))):
             continue
         found.append((entity, last))
     return found
@@ -407,9 +445,7 @@ class Pass:
     def _selected(self):
         with self.registry.transaction() as conn:
             return [dict(row) for row in conn.execute(
-                "SELECT p.*, EXISTS (SELECT 1 FROM post_evidence e WHERE e.post_id = p.id"
-                " AND e.bot_update_id IS NOT NULL AND e.bot_update_id NOT LIKE 'ref:%')"
-                " AS submitted"
+                "SELECT p.*, " + _SUBMITTED + " AS submitted"
                 " FROM post p WHERE p.selected = 1 ORDER BY p.id")]
 
     def _jobs(self):
@@ -428,8 +464,7 @@ class Pass:
                 continue
             if failures.given_up(self.registry, f"post:{post['id']}", str(evidence["id"])):
                 continue
-            backlog = bool(self.backlog_until and not post["submitted"]
-                           and post["selected_at"] <= self.backlog_until)
+            backlog = _backlog(post, self.backlog_until)
             jobs[f"post:{post['id']}"] = (Job(f"post:{post['id']}", WATCH if backlog else MANUAL),
                                           post["id"])
         return jobs
@@ -715,7 +750,7 @@ class Pass:
         if self._card_open():
             return
         queue = []
-        for entity, last in _to_propose(self.registry):
+        for entity, last in _to_propose(self.registry, self.backlog_until):
             item, audit_id = self._proposal(entity["id"])
             if (proposal.retry_due(self.registry, entity["id"], self.now())
                     and not failures.given_up(self.registry, item, audit_id)):
@@ -726,13 +761,15 @@ class Pass:
             item, audit_id = self._proposal(entity_id)
             try:
                 with failures.working(self.registry, item, what=name, version=audit_id):
-                    outcome = proposal.propose_change(self.registry, entity_id, routes=self.routes,
-                                                      home=self.home, now=self.now())
+                    outcome = proposal.propose_change(
+                        self.registry, entity_id, routes=self.routes, home=self.home,
+                        now=self.now(),
+                        quiet=_backlog_only(self.registry, entity_id, self.backlog_until))
             except Exception as error:          # this one only; the next is still looked up
                 failures.record(self.registry, item, error, now=self.now(), what=name,
                                 version=audit_id)
                 self.report(item, type(error).__name__,
-                            f"No change could be prepared for one shortlisted entry "
+                            f"No install card could be prepared for one tool "
                             f"({type(error).__name__}). `status` shows it.")
                 continue
             failures.clear(self.registry, item)
@@ -784,7 +821,7 @@ def _show(line):
                   and unicodedata.category(c) not in ("Zl", "Zp")))
 
 
-def status(registry):
+def status(registry, backlog_until=None):
     with registry.transaction() as conn:
         posts = [dict(row) for row in conn.execute(
             "SELECT * FROM post WHERE selected = 1 ORDER BY id")]
@@ -812,7 +849,7 @@ def status(registry):
           f"{sum(bool(p['disposition']) for p in posts)} with a disposition"
           + (f", {len(chosen)} decided by Dan" if chosen else ""))
     _references_status(registry)
-    for entity, last in _to_propose(registry):
+    for entity, last in _to_propose(registry, backlog_until):
         if last and last["status"] == "fetch_failed" and "retry_at" in last:
             retry = datetime.fromisoformat(last["retry_at"]).astimezone(_ISRAEL)
             _show(f"{entity['display_name']}: repository could not be fetched ({last['tries']} "
@@ -1067,7 +1104,11 @@ def main(argv=None, *, drive_run=drive_intake.run_rclone, routes=None, now=None,
                 return 0
         with Registry(database) as registry:
             if args.command == "status":
-                status(registry)
+                try:
+                    until = drive_intake.load_config(data_dir / "drive.json").backlog_until
+                except (OSError, ValueError):
+                    until = None
+                status(registry, until)
                 return 0
             if args.command == "retry":
                 retry(registry)
